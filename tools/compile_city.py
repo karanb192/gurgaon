@@ -135,6 +135,8 @@ for r, run in segs:
     bd.line(q, fill=255, width=max(1, round((r['w']+3)*MS)), joint='curve')
     for a, b, u, v in zip(run, run[1:], q, q[1:]):
         if min(a[2], b[2]) < -.25: md.line([u, v], fill=255, width=max(2, round((r['w']+1)*MS)))
+from PIL import ImageFilter
+mask = mask.filter(ImageFilter.GaussianBlur(1))
 mask.save(f'{OUT}/cut.png', optimize=True)
 
 # --- buildings
