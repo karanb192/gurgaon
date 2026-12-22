@@ -3,13 +3,18 @@
 import * as THREE from '../vendor/three.js';
 import { CELLS } from './sim.js';
 
-const V = (x, y, z) => ({ x, y, z });   // plain objects: three clones vectors per material, plain ones stay shared
+const V = (x, y, z) => ({ x, y, z });   // plain objects and typed arrays: three copies numbers and its own vectors into every material, these stay shared
 export const AIR = {
-  uCl: { value: Array.from({ length: CELLS }, () => new THREE.Vector4(0, 0, 1, 0)) }, uSteady: { value: 0 }, uAir: { value: { x: 1 / 9000, y: 1 / 700, z: 0, w: 1 } }, // haze per m, haze falloff with height, ground level, veil strength
-  uHaze: { value: V(.5, .55, .58) }, uZen: { value: V(.2, .25, .3) }, uGlow: { value: V(.6, .4, .2) }, uVeil: { value: V(.5, .55, .58) }, uT: { value: 0 }, uBolt: { value: 0 }, uBoltAt: { value: V(0, 0, 0) }, uPass: { value: 0 },
+  uCl: { value: new Float32Array(CELLS * 4) }, uAir: { value: { x: 1 / 9000, y: 1 / 700, z: 0, w: 1 } }, // haze per m, haze falloff with height, ground level, veil strength
+  uHaze: { value: V(.5, .55, .58) }, uZen: { value: V(.2, .25, .3) }, uGlow: { value: V(.6, .4, .2) }, uVeil: { value: V(.5, .55, .58) }, uBoltAt: { value: V(0, 0, 0) }, uMisc: { value: { x: 0, y: 0, z: 0, w: 0 } }, // steady rain, clock, lightning, mirror pass
 };
 export const AIR_GLSL = `
-uniform vec4 uCl[${CELLS}];uniform float uSteady,uT,uBolt,uPass;uniform vec4 uAir;uniform vec3 uHaze,uZen,uGlow,uVeil,uBoltAt;
+uniform vec4 uCl[${CELLS}],uAir,uMisc;
+#define uSteady uMisc.x
+#define uT uMisc.y
+#define uBolt uMisc.z
+#define uPass uMisc.w
+uniform vec3 uHaze,uZen,uGlow,uVeil,uBoltAt;
 float aN(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float aV(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(aN(i),aN(i+vec2(1,0)),f.x),mix(aN(i+vec2(0,1)),aN(i+vec2(1,1)),f.x),f.y);}
 // optical depth of rain along v (from the camera), from closed-form Gaussian integrals, under a cloud base 1100 m up
@@ -19,11 +24,11 @@ float rainOD(vec3 v){
   float s=uSteady*(b-a);
   for(int i=0;i<${CELLS};i++){if(uCl[i].w<.5)continue;vec2 p=(cameraPosition.xz-uCl[i].xy)/uCl[i].z,d=v.xz/uCl[i].z;float dd=max(dot(d,d),1e-5),k=sqrt(1.4*dd),t=-dot(p,d)/dd;vec2 q=p+d*t;
     s+=uCl[i].w*exp(-1.4*dot(q,q))*.886/k*(tanh(1.2*k*(b-t))-tanh(1.2*k*(a-t)));}
-  return s*L*uAir.w*5.5e-6;}
+  return s*L*uAir.w*8.5e-6;}
 vec3 airCol(vec3 d){float u=max(d.y,0.);vec3 c=mix(uZen,uHaze,exp(-u*5.));vec2 g=normalize(d.xz+1e-5);return c+uGlow*pow(max(dot(g,vec2(-.94,-.34)),0.),3.)*exp(-u*9.);}
 vec3 throughAir(vec3 c,vec3 v){float L=length(v),h=max(cameraPosition.y-uAir.z,0.)*uAir.y,k=v.y*uAir.y;float m=abs(k)<.002?exp(-h):exp(-h)*(1.-exp(-k))/k;
-  vec3 d=v/L;c=mix(airCol(vec3(d.x,max(d.y,.0),d.z)),c,exp(-uAir.x*L*min(m,40.)));
-  float od=rainOD(v);vec3 veil=uVeil*(1.+uBolt*.9);return mix(veil,c,exp(-od));}
+  vec3 d=v/L;vec2 e=abs(cameraPosition.xz+v.xz);c=mix(c,airCol(vec3(d.x,0.,d.z)),smoothstep(5100.,6050.,max(e.x,e.y)+aV(e*.002)*260.-130.));c=mix(airCol(vec3(d.x,max(d.y,.0),d.z)),c,exp(-uAir.x*L*min(m,40.)));
+  float od=rainOD(v);vec2 w=cameraPosition.xz+v.xz;od*=.72+.56*aV(w*.0021+vec2(uT*.05,-uT*.03));vec3 veil=uVeil*(1.+uBolt*.9);return mix(veil,c,exp(-od));}
 `;
 Object.assign(THREE.ShaderChunk, {
   fog_pars_vertex: '#ifdef USE_FOG\nvarying vec3 vFogV;\n#endif', fog_vertex: '#ifdef USE_FOG\nvFogV=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif',
@@ -33,16 +38,16 @@ for (const k in THREE.ShaderLib) if (THREE.ShaderLib[k].uniforms?.fogColor) Obje
 
 //   hour  zenith     haze       glow       sun colour int  sky light  ground light int night
 const DAY = [
-  [0, '#0b0f17', '#2a2623', '#2c1c0c', '#8fa0c8', .25, '#4d5a78', '#2a2320', .75, 1],
-  [5.2, '#141b28', '#35373d', '#2c1c10', '#8fa0c8', .25, '#54617f', '#2b2521', .8, 1],
-  [6.4, '#4a5866', '#8d8f8e', '#3c2410', '#ffd2a0', .7, '#a9b8c6', '#6b6255', 1.5, .35],
-  [8, '#5b6a75', '#a3a9a8', '#180f04', '#ffe9cc', 1.0, '#c3d0d8', '#7c7363', 1.95, .05],
-  [12, '#64747f', '#adb4b4', '#000000', '#fff3e0', 1.1, '#cbd7de', '#81796a', 2.1, 0],
-  [16.5, '#5a6973', '#a2a7a4', '#1c1206', '#ffe6c4', 1.0, '#c0ccd3', '#7c7262', 1.95, .05],
-  [17.8, '#4c5963', '#8f9290', '#4a2b10', '#ffcb94', .8, '#a9b6c0', '#6d6152', 1.65, .25],
-  [18.8, '#2c3642', '#575a60', '#7a3c14', '#ff9f60', .45, '#7785a0', '#463c38', 1.2, .8],
-  [19.6, '#141a25', '#33302f', '#3a2210', '#8fa0c8', .25, '#56637f', '#2e2724', .85, 1],
-  [24, '#0b0f17', '#2a2623', '#2c1c0c', '#8fa0c8', .25, '#4d5a78', '#2a2320', .75, 1]];
+  [0, '#0c1118', '#2b2925', '#2c1c0c', '#8fa0c8', .25, '#54616c', '#2a2622', .8, 1],
+  [4.8, '#141b24', '#34373a', '#2c1c10', '#8fa0c8', .25, '#5a6872', '#2b2723', .85, 1],
+  [5.8, '#4a5860', '#8d918f', '#3c2410', '#ffd2a0', .7, '#a9bac0', '#6b6555', 1.5, .3],
+  [7.4, '#5b6b72', '#a3aaa8', '#180f04', '#ffe9cc', 1.0, '#c3d2d5', '#7c7663', 2.0, .05],
+  [12, '#64757c', '#adb5b4', '#000000', '#fff3e0', 1.1, '#cbd9db', '#817c6a', 2.15, 0],
+  [17.2, '#5a6a70', '#a2a8a4', '#1c1206', '#ffe6c4', 1.0, '#c0ced1', '#7c7562', 2.0, .05],
+  [18.5, '#4a5960', '#8c918d', '#4a2b10', '#ffd0a0', .75, '#a9b9bd', '#6d6552', 1.7, .3],
+  [19.3, '#2b373f', '#555b5e', '#7a3c14', '#ffa868', .4, '#74868e', '#46403a', 1.25, .8],
+  [20.1, '#141b23', '#34322f', '#3a2210', '#8fa0c8', .25, '#5b6971', '#2e2a26', .9, 1],
+  [24, '#0c1118', '#2b2925', '#2c1c0c', '#8fa0c8', .25, '#54616c', '#2a2622', .8, 1]];
 const C = DAY.map(r => r.map(v => typeof v === 'string' ? new THREE.Color().setStyle(v, THREE.LinearSRGBColorSpace) : v));
 
 export class Sky {
@@ -54,7 +59,7 @@ export class Sky {
       fragmentShader: `varying vec3 d;${AIR_GLSL}void main(){vec3 v=normalize(d);float u=max(v.y,0.);vec3 c=airCol(v);
         vec2 q=v.xz/(u+.13);float n=aV(q*.9+uT*.012)*.5+aV(q*2.1-uT*.02)*.3+aV(q*5.3+uT*.03)*.2;c*=mix(1.,.62+.72*n,smoothstep(.0,.22,u));
         float s=max(dot(v,normalize(uBoltAt-cameraPosition)),0.);c+=uBolt*vec3(.62,.70,.95)*(pow(s,6.)*.7+pow(s,60.)*.6+.12);
-        float od=rainOD(v*7000.);c=mix(uVeil*(1.+uBolt*.8),c,exp(-od*.8));c+=(aN(gl_FragCoord.xy)-.5)/180.;gl_FragColor=vec4(c,1.);}` }));
+        float od=rainOD(v*(v.y<0.?min(7000.,(cameraPosition.y-uAir.z)/-v.y):7000.));c=mix(uVeil*(1.+uBolt*.8),c,exp(-od*.8));c+=(aN(gl_FragCoord.xy)-.5)/180.;gl_FragColor=vec4(c,1.);}` }));
     this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome); this.scene = scene;
     const bg = new THREE.BufferGeometry(); this.boltPos = new Float32Array(120 * 18); bg.setAttribute('position', new THREE.BufferAttribute(this.boltPos, 3));
     this.boltMesh = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: '#eef2ff', fog: false, side: THREE.DoubleSide, transparent: true, toneMapped: false })); this.boltMesh.frustumCulled = false; this.boltMesh.visible = false; scene.add(this.boltMesh);
@@ -66,7 +71,7 @@ export class Sky {
     const night = this.night = m(9), day = 1 - night, dim = 1 - .30 * gloom * day, zen = m(1).multiplyScalar(dim), haze = m(2), glow = m(3).multiplyScalar(1 - .45 * gloom);
     // before the rain the air is the usual dust; the first shower washes it out
     const dust = (1 - gloom) * day; haze.lerp(new THREE.Color().setStyle('#b9ab8c', THREE.LinearSRGBColorSpace), dust * .55); zen.lerp(new THREE.Color().setStyle('#7f8d94', THREE.LinearSRGBColorSpace), dust * .6); haze.multiplyScalar(1 - .12 * gloom * day);
-    const put = (u, c) => { u.value.x = c.r; u.value.y = c.g; u.value.z = c.b; }; put(AIR.uZen, zen); put(AIR.uHaze, haze); put(AIR.uGlow, glow); put(AIR.uVeil, haze.clone().lerp(zen, .25).multiplyScalar(.94));
+    const put = (u, c) => { u.value.x = c.r; u.value.y = c.g; u.value.z = c.b; }; put(AIR.uZen, zen); put(AIR.uHaze, haze); put(AIR.uGlow, glow); put(AIR.uVeil, haze.clone().lerp(new THREE.Color(.62, .70, .74).multiplyScalar(.35 + .75 * day), .45));
     this.sun.color.copy(m(4)).convertSRGBToLinear(); this.sun.intensity = m(5) * (1 + 1.3 * dust); this.hemi.color.copy(m(6)).convertSRGBToLinear(); this.hemi.groundColor.copy(m(7)).convertSRGBToLinear(); this.hemi.intensity = m(8) * (1 + .1 * dust);
     this.ambient = (this.hemi.intensity * .42 + this.sun.intensity * .2); this.haze = haze; this.zen = zen;
   }
@@ -77,10 +82,10 @@ export class Sky {
     P.fill(0); walk(x, g + 1250, z, 2.6, g, 1); this.boltMesh.geometry.attributes.position.needsUpdate = true;
   }
   update(dt, cam, rain, still) {
-    AIR.uT.value += dt; AIR.uSteady.value = rain.steady; AIR.uCl.value.forEach((v, i) => { const c = rain.clouds[i]; c ? v.set(c.x, c.z, c.r, c.mm) : v.set(0, 0, 1, 0); }); AIR.uAir.value.z = 15;
-    AIR.uAir.value.x = (1 / 5200) * (1 - .35 * Math.min(1, cam.position.y / 2500)); AIR.uAir.value.y = 1 / 420;
+    const M = AIR.uMisc.value; M.y += dt; M.x = rain.steady; AIR.uCl.value.fill(0); rain.clouds.forEach((c, i) => AIR.uCl.value.set([c.x, c.z, c.r, c.mm], i * 4)); AIR.uAir.value.z = 15;
+    AIR.uAir.value.w = .95 - .68 * Math.min(1, Math.max(0, (cam.position.y - 120) / 1300)); AIR.uAir.value.x = 1 / 6500; AIR.uAir.value.y = 1 / 900;
     this.boltT = (this.boltT ?? 9) + dt; const b = this.boltT; this.bolt = Math.max(0, this.bolt - dt * 2.4); const f = this.bolt * (b < .06 || (b > .11 && b < .3) || b > .34 ? 1 : .25) * (still ? .25 : 1);
-    AIR.uBolt.value = f * .75; this.flash.intensity = f * 3.2; this.boltMesh.visible = b < .3 && f > .1; this.boltMesh.material.opacity = Math.min(1, f * 1.4);
+    M.z = f * .75; this.flash.intensity = f * 3.2; this.boltMesh.visible = b < .3 && f > .1; this.boltMesh.material.opacity = Math.min(1, f * 1.4);
     const hot = rain.clouds.filter(c => c.mm > 55); if (hot.length && (this.next -= dt) < 0) { this.next = 5 + Math.random() * 11; const c = hot[Math.random() * hot.length | 0], a = Math.random() * 6.3, d = c.r * Math.random() * .8, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; this.strike(x, z, .7 + Math.random() * .3); this.onThunder(Math.hypot(x - cam.position.x, cam.position.y - 300, z - cam.position.z)); }
   }
 }
@@ -101,5 +106,5 @@ export class Streaks {
       fragmentShader: 'uniform float uAmt;uniform vec3 uCol;varying float vA;varying vec2 q;void main(){float a=vA*(1.-q.x*q.x)*smoothstep(0.,.25,q.y)*(1.-q.y*.6);gl_FragColor=vec4(uCol,clamp(a*uAmt,0.,.7));}' }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 20; scene.add(this.mesh);
   }
-  update(dt, mm, sky, h) { this.u.uTime.value += dt; const k = Math.min(1, mm / 90); this.mesh.geometry.instanceCount = mm < .5 ? 0 : Math.round(this.max * (.15 + .85 * k)); this.u.uAmt.value = .55 + .5 * k; this.u.uCol.value.copy(sky.haze).lerp(new THREE.Color(1, 1, 1), .45 + AIR.uBolt.value * .4).multiplyScalar(1 - .35 * sky.night); }
+  update(dt, mm, sky, h) { this.u.uTime.value += dt; const k = Math.min(1, mm / 90); this.mesh.geometry.instanceCount = mm < .5 ? 0 : Math.round(this.max * (.15 + .85 * k)); this.u.uAmt.value = .55 + .5 * k; this.u.uCol.value.copy(sky.haze).lerp(new THREE.Color(1, 1, 1), .45 + AIR.uMisc.value.z * .4).multiplyScalar(1 - .35 * sky.night); }
 }

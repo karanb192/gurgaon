@@ -31,8 +31,8 @@ void main(){
   float deep=1.-exp(-h*1.9);
   vec3 mud=mix(vec3(.47,.40,.29),vec3(.30,.265,.20),deep);                       // Gurgaon flood water is tea, not sea
   mud*=.86+.28*wn(vW.xz*.012+7.);mud*=uAmb;
-  float cosv=max(dot(-V,n),0.),fr=.04+.96*pow(1.-cosv,5.);fr=mix(fr,.30+.70*fr,.38);
-  vec3 r=reflect(V,n);r.y=abs(r.y);vec3 sky=airCol(r)*(1.+uBolt*1.2);vec3 refl=sky;
+  float cosv=max(dot(-V,n),0.),fr=.04+.96*pow(1.-cosv,5.);float far=smoothstep(1.5,9.,px);fr=mix(fr,.34+.66*fr,.38+.55*far);
+  vec3 r=reflect(V,n);r.y=abs(r.y);vec3 sky=airCol(vec3(r.x,r.y*.28,r.z))*(1.12+uBolt*1.2);vec3 refl=sky;
   if(uMirrorOn>.0){vec4 q=uMirrorMat*vec4(vW.x+n.x*min(L*.10,3.),uMirrorY,vW.z+n.z*min(L*.10,3.),1.);vec2 mu=q.xy/q.w+n.xz*vec2(.5,.22);
     float ok=uMirrorOn*(1.-smoothstep(.8,3.5,abs(vW.y-uMirrorY)))*smoothstep(0.,.03,mu.x)*smoothstep(0.,.03,1.-mu.x)*smoothstep(0.,.03,mu.y)*smoothstep(0.,.03,1.-mu.y);
     vec4 mc=texture2D(uMirror,mu);refl=mix(refl,mc.rgb,ok*mc.a);}
@@ -66,7 +66,7 @@ export class Water {
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm); const L = this.levels, n = [0, 0, 0], near = this.q.phone ? [500, 2400] : [1500, 5200], p = cam.position;
     for (const c of this.box) { if (!c.wet || !this.fr.intersectsBox(c.b)) continue; const d = Math.max(0, Math.hypot(c.x - p.x, c.z - p.z, (p.y - c.b.min.y) * .8) - P * DX * .7), l = d < near[0] ? 0 : d < near[1] ? 1 : 2; L[l].at.setXY(n[l]++, c.i * P, c.j * P); }
     L.forEach((l, i) => { l.g.instanceCount = n[i]; l.m.visible = n[i] > 0; l.at.needsUpdate = true; });
-    this.u.uAmb.value = Math.max(.10, sky.ambient * .92) + AIR.uBolt.value * .5; this.u.uNightW.value = sky.night; this.u.uRainHere.value = rainHere / 40;
+    this.u.uAmb.value = Math.max(.10, sky.ambient * .92) + AIR.uMisc.value.z * .5; this.u.uNightW.value = sky.night; this.u.uRainHere.value = rainHere / 40;
   }
   /** Render the city upside down about the water level below the camera's gaze. */
   mirror(cam, level, hide) {
@@ -76,6 +76,6 @@ export class Water {
     // clip everything under the water: Lengyel's oblique near plane
     const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(level + .05)).applyMatrix4(m.matrixWorldInverse), c = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = m.projectionMatrix.elements, q = new THREE.Vector4((Math.sign(c.x) + e[8]) / e[0], (Math.sign(c.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); c.multiplyScalar(2 / c.dot(q)); e[2] = c.x; e[6] = c.y; e[10] = c.z + 1; e[14] = c.w; m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
     this.u.uMirrorMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse); this.u.uMirrorY.value = level;
-    const vis = hide.map(o => o.visible); hide.forEach(o => o.visible = false); this.group.visible = false; AIR.uPass.value = 1; r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, m); r.setRenderTarget(null); AIR.uPass.value = 0; hide.forEach((o, i) => o.visible = vis[i]); this.group.visible = true;
+    const vis = hide.map(o => o.visible); hide.forEach(o => o.visible = false); this.group.visible = false; AIR.uMisc.value.w = 1; r.setRenderTarget(this.rt); r.clear(); r.render(this.scene, m); r.setRenderTarget(null); AIR.uMisc.value.w = 0; hide.forEach((o, i) => o.visible = vis[i]); this.group.visible = true;
   }
 }

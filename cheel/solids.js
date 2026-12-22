@@ -56,7 +56,7 @@ export class Solids {
     city._eachSeg(x, z, 1.2, (r, i, t, d, dx, dz, L) => {
       if (d > r.width / 2 + .6) return; const o = r.off[i] + (r.off[i + 1] - r.off[i]) * t, bridge = o > .8 || (r.bridge && o > .3); if (!bridge && !r.tunnel) return;
       let nx = -dz / L, nz = dx / L; if ((x - r.pts[i * 2]) * nx + (z - r.pts[i * 2 + 1]) * nz < 0) { nx = -nx; nz = -nz; }
-      if (bridge) { const y = city.roadY(r, i, t, x, z); fn(y - .9, y, r.width / 2 - d, nx, nz); }
+      if (bridge) { const y = city.roadY(r, i, t, x, z), lo = y - .9; fn(lo - city.ground(x, z) < 1.7 ? lo - 3 : lo, y, r.width / 2 - d, nx, nz); } // a gap too low for a bird is filled in
       if (r.tunnel) { const g = city.ground(x, z); fn(g - .62, g + .1, r.width / 2 - d, nx, nz); }
     });
     for (const q of this.rail.get(key(x, z)) || []) {
@@ -79,10 +79,18 @@ export class Solids {
   }
   /** No room to turn here: something solid within a few wingspans on three or more sides. */
   tight(x, y, z) { let n = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, s = Math.sin(a), c = Math.cos(a); if (this.blocked(x + s * 2.5, y - .3, z + c * 2.5, .5) || this.blocked(x + s * 5.5, y - .3, z + c * 5.5, .5)) n++; } return n > 2; }
+  /** The nearest open spot around a point, for the rare case where a body is wedged. */
+  free(p) {
+    let spare = null; for (let r = 0; r < 40; r += r < 8 ? 1 : 3) for (const h of [0, 1.5, 4, 9]) for (let i = 0; i < (r ? 12 : 1); i++) {
+      const a = i * Math.PI / 6, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, y = p.y + h; if (this.blocked(x, y, z, .6)) continue; spare ||= { x, y, z }; if (!this.tight(x, y, z)) return { x, y, z };
+    } return spare || { x: p.x, y: p.y + 30, z: p.z };
+  }
   /** Move a body from p to (x,y,z). Mutates p; hits get {nx,ny,nz} normals. Returns the floor it touched, or null. */
   move(p, x, y, z, hits) {
     const c = this.city; let floor = null;
-    const w = c.collide(x, z, RH, y - RV + .45); if (w) { x = w.x; z = w.z; hits.push({ x: w.nx, y: 0, z: w.nz, kind: 'wall' }); }
+    let w = c.collide(x, z, RH, y - RV + .45); const far = w => w && Math.hypot(w.x - x, w.z - z) > 1.7; // where footprints overlap, the engine can answer with the far side of the block
+    if (far(w)) { w = c.collide(x, z, .45, y - RV + .45); if (far(w)) w = null; }
+    if (w) { x = w.x; z = w.z; hits.push({ x: w.nx, y: 0, z: w.nz, kind: 'wall' }); }
     for (const q of this.posts.get(key(x, z)) || []) if (y - RV < q.top) { const k = this._post(q, x, z, .7); if (k) { x += k.nx * k.depth; z += k.nz * k.depth; hits.push({ x: k.nx, y: 0, z: k.nz, kind: 'wall' }); } }
     this._slabs(x, z, (lo, hi, side, nx, nz) => {
       const inn = side + .6; if (inn <= 0) return; const up = hi + RV - y, dn = y - (lo - RV); if (up <= 0 || dn <= 0) return;

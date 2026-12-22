@@ -10,7 +10,7 @@ export class Flight {
   constructor(air, solids) {
     this.air = air; this.solids = solids; this.p = { x: 0, y: 200, z: 0 }; this.v = { x: 0, y: 0, z: -12 }; this.w = { x: 0, y: 0, z: 0 };
     this.bank = 0; this.roll = 0; this.tuck = 0; this.cl = .5; this.load = 1; this.V = 12; this.gamma = 0; this.heading = 0; // heading 0 = north (-z), growing clockwise
-    this.strength = FULL; this.cap = FULL; this.flapping = 0; this.perched = null; this.stun = 0; this.weight = 0; this.t = 0; this.events = []; this.turned = 0; this.paid = 0; this.airWork = 0; this.floorT = 0; this.spent = false; this.rest = 0; this.jam = 0;
+    this.strength = FULL; this.cap = FULL; this.flapping = 0; this.perched = null; this.stun = 0; this.weight = 0; this.t = 0; this.events = []; this.turned = 0; this.paid = 0; this.airWork = 0; this.floorT = 0; this.spent = false; this.rest = 0; this.jam = 0; this.climbT = 0; this.lx = this.ly = this.lz = 0; this.still = 0;
   }
   put(x, y, z, heading = this.heading, speed = TRIM) {
     Object.assign(this.p, { x, y, z }); this.heading = heading; this.v.x = Math.sin(heading) * speed; this.v.z = -Math.cos(heading) * speed; this.v.y = -.8; this.bank = this.roll = this.tuck = 0; this.perched = null; this.V = speed; this.stun = 0;
@@ -20,7 +20,7 @@ export class Flight {
   /** input: x -1..1 lean, y -1..1 nose (up is up), flap, dive */
   step(dt, input) {
     this.t += dt; this.events.length = 0; const { p, v } = this;
-    if (this.stun > 0) this.stun -= dt; this.jam = Math.max(0, this.jam - dt * .9);
+    if (this.stun > 0) this.stun -= dt; this.jam = Math.max(0, this.jam - dt * .12);
     if (this.perched) return this._perch(dt, input);
     const a = this.air.at(p.x, p.y, p.z, this.w);
     let ax = v.x - a.x, ay = v.y - a.y, az = v.z - a.z, V = Math.hypot(ax, ay, az) || .001;
@@ -58,21 +58,27 @@ export class Flight {
       if (this.strength <= 0) { this.strength = 0; this.spent = true; this.events.push({ type: 'tired' }); }
     } else { this.rest += dt; if (this.rest > .8) this.strength = Math.min(this.cap, this.strength + FULL / 58 * dt * (a.y > .6 ? 1.6 : 1)); if (this.strength > this.cap * .18) this.spent = false; }
     // ---- jammed in a gap too narrow to fly in: beat straight up out of it, and pay for the climb
-    if (this.jam > .5 && flap && this.strength > 0) { const b = .5 * (v.x * v.x + v.y * v.y + v.z * v.z), q = Math.exp(-6 * dt); v.x *= q; v.z *= q; if (v.y < 3.4) v.y = Math.min(3.4, v.y + 34 * dt); const work = Math.max(0, .5 * (v.x * v.x + v.y * v.y + v.z * v.z) - b); this.strength -= work; this.paid += work; this.jam = Math.max(this.jam, .52); this.climbT = (this.climbT || 0) + dt; if (this.climbT > .5 && !this.solids.tight(p.x, p.y, p.z)) { this.jam = 0; this.climbT = 0; } } else this.climbT = 0;
+    if (this.jam > .5 && flap && this.strength > 0 && (this.climbT > 0 || this.solids.tight(p.x, p.y, p.z))) {
+      const b = .5 * (v.x * v.x + v.y * v.y + v.z * v.z), q = Math.exp(-6 * dt); this.climbT += dt; v.x *= q; v.z *= q; v.y = Math.min(4.5, 1.5 + this.climbT * 6) + G * dt;
+      const work = Math.max(0, .5 * (v.x * v.x + v.y * v.y + v.z * v.z) - b); this.strength -= 70 * dt; this.paid += work; this.rest = 0; this.jam = 1; if (this.climbT > .6 && !this.solids.tight(p.x, p.y, p.z)) { this.jam = 0; this.climbT = 0; }
+    } else this.climbT = 0;
     // ---- gravity, with the height change taken from the mean speed so the trade is exact
     const y0 = v.y; v.y -= G * dt; const x1 = p.x + v.x * dt, y1 = p.y + (y0 + v.y) * .5 * dt, z1 = p.z + v.z * dt, py = p.y;
     this._land(x1, y1, z1, py, dt, input);
     const lim = HALF; if (Math.abs(p.x) > lim) { p.x = clamp(p.x, -lim, lim); v.x *= -.2; } if (Math.abs(p.z) > lim) { p.z = clamp(p.z, -lim, lim); v.z *= -.2; }
+    if (Math.abs(p.x - this.lx) + Math.abs(p.y - this.ly) + Math.abs(p.z - this.lz) > .6) { this.lx = p.x; this.ly = p.y; this.lz = p.z; this.still = 0; } else if (!this.perched && ((this.still += dt) > 1.5)) this._unwedge();
+    if (this.climbT > 4) this._unwedge();
     this.V = V; this.gamma = gam; if (Math.hypot(ax, az) > .4) this.heading = Math.atan2(ax, -az);
   }
+  _unwedge() { const p = this.p, o = this.solids.free(p); this.lifted = (this.lifted || 0) + Math.max(0, G * (o.y - p.y)); Object.assign(p, o); this.v.x = this.v.z = 0; this.v.y = Math.min(this.v.y, 1); this.still = this.jam = this.climbT = 0; this.events.push({ type: 'freed' }); }
   _centre(t) { const A = this.air.axis(t, this.p.y - t.y, this._c ||= {}), dx = A.x - this.p.x, dz = A.z - this.p.z, d = Math.hypot(dx, dz); if (d < 8) return 0; const side = (dx * Math.cos(this.heading) + dz * Math.sin(this.heading)) / d; return clamp(side * Math.sign(this.bank) * d / 40, -.8, .8) * Math.sign(this.bank) * .5; }
   _land(x, y, z, py, dt, input) {
     const { p, v } = this, hits = this._h ||= []; hits.length = 0; const k0 = .5 * (v.x * v.x + v.y * v.y + v.z * v.z) + G * y, wasY = y;
     const floor = this.solids.move(p, x, y, z, hits);
     for (const h of hits) {
-      if (h.kind === 'stop') { this.jam = Math.min(1.2, this.jam + .3); const s = Math.hypot(v.x, v.z); this._bump(s); const q = s > .1 ? 1.4 / s : 0; v.x *= -Math.min(.25, q); v.z *= -Math.min(.25, q); if (!h.up) v.y = Math.min(v.y, 0) * .5; continue; }
+      if (h.kind === 'stop') { this.jam = Math.min(1.2, this.jam + .35); const s = Math.hypot(v.x, v.z); this._bump(s); const q = s > .1 ? 1.4 / s : 0; v.x *= -Math.min(.25, q); v.z *= -Math.min(.25, q); if (!h.up) v.y = Math.min(v.y, 0) * .5; continue; }
       const d = v.x * h.x + v.y * h.y + v.z * h.z; if (d >= 0) continue; const s = Math.hypot(v.x, v.y, v.z); v.x -= h.x * d * 1.1; v.y -= h.y * d * 1.1; v.z -= h.z * d * 1.1;
-      if (h.kind === 'wall') { this.jam = Math.min(1.2, this.jam + .12); // glance off along the wall and keep some of the speed
+      if (h.kind === 'wall') { this.jam = Math.min(1.2, this.jam + .35); // glance off along the wall and keep some of the speed
         const tx = -h.z, tz = h.x, vt = v.x * tx + v.z * tz, keep = s * .62; let sg = Math.sign(vt) || 1; if (Math.abs(vt) < .15 * s) sg = Math.sign((Math.cos(this.heading) * tx + Math.sin(this.heading) * tz) * (this.bank || 1)) || 1;
         if (Math.abs(vt) < keep) { const y2 = v.y * .6, hv = Math.sqrt(Math.max(0, keep * keep - y2 * y2)); v.x = tx * sg * hv + h.x * .9; v.z = tz * sg * hv + h.z * .9; v.y = y2; }
       }

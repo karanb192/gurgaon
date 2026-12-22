@@ -11,6 +11,8 @@ export class Air {
     this.city = city; this.half = city.half; this.wind = { x: 2.1, z: .75 }; this.power = 1; this.t = 0;
     this._heat(); this._place(); this._shape();
   }
+  /** Thermals follow the sun: best after noon, gentle in the evening, kept alive at night by the heat in the concrete. */
+  setHour(h) { this.power = .62 + .42 * sm(7, 11.5, h) * (1 - sm(15.5, 19.8, h)); }
   _heat() {
     const N = this.N = Math.ceil(2 * this.half / CELL), H = new Float32Array(N * N), c = this.city, B = c.b;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
