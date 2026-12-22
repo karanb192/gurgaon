@@ -29,13 +29,13 @@ h1,h2,#place,#shout,#fly span{font-family:Yatra,Overpass,sans-serif;font-weight:
 body.play #hud,body.play #tools,body.play.touch #pads{opacity:1}
 body.play #intro,body.photo #hud,body.photo #tools,body.photo #pads{opacity:0;visibility:hidden}
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:var(--shade)}
-#where{position:absolute;left:var(--pad);top:max(16px,env(safe-area-inset-top));max-width:min(420px,58vw)}
+#where{position:absolute;left:var(--pad);top:max(16px,env(safe-area-inset-top));max-width:min(560px,58vw)}
 #place{display:block;font-size:26px;line-height:1.1}
 #goal{display:block;font-size:16px;font-weight:600;margin-top:4px}
 #gauge{position:absolute;left:calc(var(--pad) - 8px);bottom:max(26px,env(safe-area-inset-bottom));width:330px;height:176px}
 .mark{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:7px;font-size:14px;font-weight:700;will-change:transform;white-space:nowrap}
 .mark i{width:15px;height:15px;rotate:45deg;background:var(--haldi);box-shadow:0 0 0 2px var(--tissue),0 2px 8px rgba(35,24,19,.6)}
-.mark.nest i{background:var(--rani)}.mark.lift i{background:var(--tota)}
+.mark.nest i{background:var(--rani)}.mark.lift i{background:var(--tota)}.mark.sight i{background:#1590a6}
 #hint{position:fixed;left:50%;bottom:15vh;translate:-50% 0;width:max-content;max-width:min(560px,88vw);text-align:center;font-size:clamp(17px,2.5vh,21px);font-weight:650;line-height:1.35;text-shadow:var(--shade);pointer-events:none;text-wrap:balance}
 #shout{position:fixed;left:50%;top:17vh;translate:-50% 0;width:max-content;max-width:min(720px,90vw);text-align:center;font-size:clamp(24px,4.4vh,38px);line-height:1.15;text-shadow:var(--shade);pointer-events:none;text-wrap:balance}
 #hint.on,#shout.on{opacity:1}

@@ -14,7 +14,7 @@ export class Flight {
   }
   put(x, y, z, heading = this.heading, speed = TRIM) {
     Object.assign(this.p, { x, y, z }); this.heading = heading; this.v.x = Math.sin(heading) * speed; this.v.z = -Math.cos(heading) * speed; this.v.y = -.8; this.bank = this.roll = this.tuck = 0; this.perched = null; this.V = speed; this.stun = 0;
-    const f = this.solids.floor(x, z, y); if (y < f.y + 1) this.p.y = f.y + 1;
+    const f = this.solids.floor(x, z, y); if (y < f.y + 1) this.p.y = f.y + 1; for (let i = 0; i < 80 && this.solids.blocked(x, this.p.y, z, .8); i++) this.p.y += 4;
   }
   energy() { const v = this.v; return .5 * (v.x * v.x + v.y * v.y + v.z * v.z) + G * this.p.y; } // per kilogram
   /** input: x -1..1 lean, y -1..1 nose (up is up), flap, dive */

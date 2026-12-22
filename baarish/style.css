@@ -34,7 +34,7 @@ button:disabled{opacity:.45;cursor:default}
 .who{display:flex;justify-content:space-between;align-items:baseline;gap:10px}#h-name{font-size:23px;line-height:1}#h-clock{font-size:23px;white-space:nowrap}
 #h-rain{width:100%;height:46px;display:block;margin:8px 0 6px}
 #h-say{font-size:15.5px;line-height:1.32}#h-speed{margin-top:10px}#h-speed button{padding:8px 13px 6px;font-size:17px}#h-speed button[aria-pressed=true]{background:var(--ink);color:var(--pwd)}
-[data-mode=plan] #h-speed{display:none}
+[data-mode=plan] #h-speed,[data-mode=cloud] #h-rain{display:none}
 
 /* the tarpaulin: every monsoon site has one */
 .tarp{position:fixed;color:#fff;background:repeating-linear-gradient(0deg,rgba(255,255,255,.055) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.09) 0 1px,transparent 1px 3px),linear-gradient(100deg,#2067ab,#1b5894 45%,#1f64a6 70%,#19528b);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),inset 0 0 0 7px rgba(10,40,80,.22),0 12px 30px rgba(0,0,0,.35);border-radius:3px}

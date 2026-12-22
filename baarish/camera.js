@@ -4,7 +4,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = t => t < .5 ? 4 *
 
 export class Rig {
   constructor(cam, city, dom) {
-    this.cam = cam; this.city = city; this.dom = dom; this.now = { x: 0, z: 0, d: 4200, yaw: 0, pitch: .8 }; this.want = { ...this.now }; this.free = true; this.onTap = () => { }; this.onHover = () => { }; this.onMove = () => { }; this.keys = new Set(); this.pts = new Map(); this.touched = 0; this.move = null; this.idle = null; this.drag = null;
+    this.cam = cam; this.city = city; this.dom = dom; this.now = { x: 0, z: 0, d: 4200, yaw: 0, pitch: .8, look: 0 }; this.want = { ...this.now }; this.free = true; this.onTap = () => { }; this.onHover = () => { }; this.onMove = () => { }; this.keys = new Set(); this.pts = new Map(); this.touched = 0; this.move = null; this.idle = null; this.drag = null;
     const f = (e, h, o) => dom.addEventListener(e, h, o);
     f('contextmenu', e => e.preventDefault());
     f('pointerdown', e => { dom.setPointerCapture(e.pointerId); this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), b: e.button, moved: false }); this.stop(); if (this.pts.size === 2) { this.pinch = this._pinch(); for (const p of this.pts.values()) p.moved = true; } this.grab = this.pts.size === 1 && e.button === 0 && !e.shiftKey ? this.hit(e.clientX, e.clientY) : null; });
@@ -24,7 +24,7 @@ export class Rig {
   _to(x, z) { const H = this.city.half - 150; this.want.x = clamp(x, -H, H); this.want.z = clamp(z, -H, H); }
   stop() { this.move = null; this.idle = null; this.touched = performance.now(); this.onMove(); }
   /** Glide to a view. */
-  go(v, secs = 2.2) { const a = { ...this.now }, b = { ...this.now, ...v }; b.yaw = a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)); const far = Math.hypot(b.x - a.x, b.z - a.z); this.idle = v.spin ? { spin: v.spin } : null; if (!secs) { Object.assign(this.now, b); Object.assign(this.want, b); this.move = null; return; } this.move = { a, b, t: 0, T: secs, lift: Math.max(0, far * .55 - Math.max(a.d, b.d) * .6) }; }
+  go(v, secs = 2.2) { const a = { ...this.now }, b = { ...this.now, look: 0, ...v }; b.yaw = a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)); const far = Math.hypot(b.x - a.x, b.z - a.z); this.idle = v.spin ? { spin: v.spin } : null; if (!secs) { Object.assign(this.now, b); Object.assign(this.want, b); this.move = null; return; } this.move = { a, b, t: 0, T: secs, lift: Math.max(0, far * .55 - Math.max(a.d, b.d) * .6) }; }
   /** Where a screen point meets the terrain. */
   hit(px, py) {
     const c = this.cam, v = new THREE.Vector3(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1, .5).unproject(c).sub(c.position).normalize(), p = c.position; if (v.y > -.01) return null; let t = 0, y = 0;
@@ -32,7 +32,7 @@ export class Rig {
   }
   update(dt) {
     const n = this.now, w = this.want, k = this.keys;
-    if (this.move) { const m = this.move; m.t = Math.min(1, m.t + dt / m.T); const e = ease(m.t); for (const q of ['x', 'z', 'yaw', 'pitch']) n[q] = m.a[q] + (m.b[q] - m.a[q]) * e; n.d = Math.exp(Math.log(m.a.d) + (Math.log(m.b.d) - Math.log(m.a.d)) * e) + m.lift * Math.sin(Math.PI * e); Object.assign(w, n); if (m.t === 1) { this.move = null; Object.assign(w, m.b); } }
+    if (this.move) { const m = this.move; m.t = Math.min(1, m.t + dt / m.T); const e = ease(m.t); for (const q of ['x', 'z', 'yaw', 'pitch', 'look']) n[q] = m.a[q] + (m.b[q] - m.a[q]) * e; n.d = Math.exp(Math.log(m.a.d) + (Math.log(m.b.d) - Math.log(m.a.d)) * e) + m.lift * Math.sin(Math.PI * e); Object.assign(w, n); if (m.t === 1) { this.move = null; Object.assign(w, m.b); } }
     else {
       const a = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0), b = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0), r = (k.has('KeyQ') ? 1 : 0) - (k.has('KeyE') ? 1 : 0);
       if ((a || b || r) && this.free) { this.idle = null; this.touched = performance.now(); const s = w.d * .9 * dt, c = Math.cos(w.yaw), q = Math.sin(w.yaw); this._to(w.x + (b * c - a * q) * s, w.z + (-b * q - a * c) * s); w.yaw += r * dt * 1.3; }

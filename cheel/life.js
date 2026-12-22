@@ -101,3 +101,15 @@ export class Life {
     this.mi++; this.motes.geometry.attributes.position.needsUpdate = true; this.motes.geometry.attributes.aK.needsUpdate = true;
   }
 }
+/** Thin streaks off the wingtips when the bird is fast or pulling hard: speed you can see. */
+export class Streaks {
+  constructor(scene) { const n = this.n = 15; this.P = new Float32Array(n * 2 * 2 * 3); this.A = new Float32Array(n * 2 * 2); this.h = [0, 1].map(() => Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0, a: 0 }))); const I = []; for (let s = 0; s < 2; s++) for (let i = 0; i < n - 1; i++) { const k = (s * n + i) * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    const g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aA', new THREE.BufferAttribute(this.A, 1).setUsage(THREE.DynamicDrawUsage)); g.setIndex(I);
+    this.c = { value: new THREE.Color('#fff') }; const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, uniforms: { c: this.c }, vertexShader: 'attribute float aA;varying float a;void main(){a=aA;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying float a;uniform vec3 c;void main(){gl_FragColor=vec4(c,a);}' })); m.frustumCulled = false; m.renderOrder = 8; scene.add(m); this.v = new THREE.Vector3(); this.d = new THREE.Vector3(); this.t = 0; }
+  update(dt, f, group, ext, cam, jump) {
+    if (dt <= 0) return; const k = f.perched ? 0 : clamp((f.V - 18) / 16, 0, 1) * .20 + clamp((f.load - 1.7) / 1.6, 0, 1) * .16 * clamp((f.V - 12) / 6, 0, 1); this.t += dt; const push = this.t > .016; if (push) this.t = 0;
+    this.h.forEach((H, s) => { const v = this.v.set((s ? -1 : 1) * 1.12 * clamp(.3 + .7 * ext, .3, 1), .16, .18 + .5 * (1 - ext)); group.updateMatrixWorld(); v.applyMatrix4(group.matrixWorld); if (jump) for (const q of H) { q.x = v.x; q.y = v.y; q.z = v.z; q.a = 0; } if (push) { const q = H.pop(); H.unshift(q); } Object.assign(H[0], { x: v.x, y: v.y, z: v.z, a: k });
+      for (let i = 0; i < this.n; i++) { const q = H[i], r = H[Math.min(this.n - 1, i + 1)], b = (s * this.n + i) * 6, d = this.d.set(q.x - r.x, q.y - r.y, q.z - r.z), cx = cam.position.x - q.x, cy = cam.position.y - q.y, cz = cam.position.z - q.z; let nx = d.y * cz - d.z * cy, ny = d.z * cx - d.x * cz, nz = d.x * cy - d.y * cx; const l = Math.hypot(nx, ny, nz) || 1, w = .011 + .004 * i / this.n; nx *= w / l; ny *= w / l; nz *= w / l; this.P.set([q.x + nx, q.y + ny, q.z + nz, q.x - nx, q.y - ny, q.z - nz], b); this.A[b / 3] = this.A[b / 3 + 1] = q.a * (1 - i / (this.n - 1)); } });
+    this.g.attributes.position.needsUpdate = this.g.attributes.aA.needsUpdate = true;
+  }
+}

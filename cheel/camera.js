@@ -23,12 +23,12 @@ export class Rig {
     const s = Math.hypot(f.v.x, f.v.y, f.v.z), d = this._d ||= new V3(); if (f.perched || s < 2) d.set(Math.sin(f.heading), -.12, -Math.cos(f.heading)); else d.set(f.v.x / s, clamp(f.v.y / s, -.86, .7), f.v.z / s).normalize();
     this.dir.lerp(d, k(f.perched ? 1.6 : 4.2)); if (this.dir.lengthSq() < .02) this.dir.copy(d); this.dir.normalize();
     const fast = clamp((s - 14) / 26, 0, 1), D = this.dir, flat = Math.hypot(D.x, D.z) || .01, rx = -D.z / flat, rz = D.x / flat;
-    const dist = (eye ? 0 : this.view === 'close' ? 3.3 : 6.4 + fast * 1.6) * (portrait ? 1.25 : 1), up = eye ? .34 : this.view === 'close' ? .75 : 1.75, q = this.want ||= new V3();
-    if (eye) { q.set(p.x + D.x * .3, p.y + .32, p.z + D.z * .3); } else { q.set(p.x - D.x * dist, p.y - D.y * dist + up, p.z - D.z * dist); this._clear(p, q, dt); }
+    const dist = (eye ? 0 : this.view === 'close' ? 3.3 : 5.7 - fast * .3) * (portrait ? 1.25 : 1), up = eye ? .34 : this.view === 'close' ? .75 : 1.75, q = this.want ||= new V3();
+    if (eye) { q.set(p.x + D.x * .3, p.y + .32, p.z + D.z * .3); } else { const lift = up + (this.view === 'close' ? .3 : 1.3) * clamp(-D.y * 1.5, 0, 1), sy = D.y / 1, hx = -D.x * sy, hz = -D.z * sy; q.set(p.x - D.x * dist + hx * lift, p.y - D.y * dist + flat * flat * lift + (1 - flat * flat) * .2, p.z - D.z * dist + hz * lift); this._clear(p, q, dt); } // lifted square to the flight path, so a dive shows the bird's back
     c.position.copy(q); if (f.stun > 0 || fast > .55) { const a = (still ? 0 : 1) * (Math.max(0, f.stun) * .10 + Math.max(0, fast - .55) * .035); c.position.x += Math.sin(this.t * 61) * a; c.position.y += Math.sin(this.t * 73 + 1) * a; }
     const turn = clamp(f.bank * .9, -1, 1), a = this.lead = (this.lead || 0) + (turn - (this.lead || 0)) * k(2.6), L = this._l ||= new V3(); L.set(p.x + D.x * 16 + rx * a * 4.2, p.y + D.y * 16 + (eye ? 0 : portrait ? .2 : 1.0), p.z + D.z * 16 + rz * a * 4.2); this.look.copy(L);
     this.roll += ((still ? 0 : f.bank * (eye ? .7 : .3)) - this.roll) * k(4); const u = c.up; u.set(rx * Math.sin(this.roll), Math.cos(this.roll), rz * Math.sin(this.roll)); c.lookAt(L); bird.visible = !eye;
-    this._lens((eye ? 74 : 60) + (still ? 0 : fast * 20) + (portrait ? 12 : 0), k(3)); this.jump = false;
+    this._lens((eye ? 74 : 60) + (still ? 0 : fast * 17) + (portrait ? 12 : 0), k(3)); this.jump = false;
   }
   _lens(v, k) { const c = this.cam; this.fov += (v - this.fov) * k; if (Math.abs(c.fov - this.fov) > .02) { c.fov = this.fov; c.updateProjectionMatrix(); } }
   _clear(p, q, dt, now) { // walk from the bird to the camera and stop short of anything solid
