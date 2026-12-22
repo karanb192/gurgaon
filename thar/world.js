@@ -16,6 +16,8 @@ export function laneOffset(r, lane) {
   const half = r.width / 2; return -half + half * (k + .5) / n + (n === 1 ? .1 : 0);
 }
 
+const OLD = [[-3767, -60, 900], [-3600, -1900, 420], [1805, -1355, 420], [1983, 2908, 460], [-1797, 1714, 460], [-734, -1832, 380], [3169, -3271, 420], [341, -3047, 380], [1017, -5859, 420], [4169, 4354, 380], [-2851, 3096, 380], [-4553, 1569, 380]];
+
 export class World {
   constructor(city) {
     this.city = city; this.cells = new Map(); this.near = { x: 1e9, z: 1e9, solids: [], bumps: [] }; this.removed = new Set();
@@ -94,7 +96,7 @@ export class World {
       let hit = 0; for (const a of R) for (let j = 0; j < a.n; j++) {
         if (!up.has(cell(a.pts[j * 2], a.pts[j * 2 + 1]))) continue;
         const s = Math.min(j, a.n - 2), ax = a.pts[s * 2 + 2] - a.pts[s * 2], az = a.pts[s * 2 + 3] - a.pts[s * 2 + 1], al = Math.hypot(ax, az) || 1, x = a.pts[j * 2], z = a.pts[j * 2 + 1]; let best = null;
-        this.city._eachSeg(x, z, 1, (q, i, t, d, dx, dz, L) => { if (q === a || d > q.width / 2 + .4 || Math.abs(dx * ax + dz * az) / (L * al) < .7) return; const h = q.off[i] + (q.off[i + 1] - q.off[i]) * t, g = h - a.off[j]; if (g > .22 && g < 2.6 && (best === null || h > best)) best = h; });
+        this.city._eachSeg(x, z, 1, (q, i, t, d, dx, dz, L) => { if (q === a || d > q.width / 2 + 1 || Math.abs(dx * ax + dz * az) / (L * al) < .7) return; const h = q.off[i] + (q.off[i + 1] - q.off[i]) * t, g = h - a.off[j]; if (g > .22 && g < 2.6 && (best === null || h > best)) best = h; });
         if (best !== null) { const Q = []; this._setNode(a, j, best, Q); this._relax(Q); hit++; }
         if (j < a.n - 1) { const L = a.cum[j + 1] - a.cum[j], d = Math.abs(a.off[j + 1] - a.off[j]); if (d > .5 && d / (L || 1) > .12) { const k = Math.abs(a.off[j]) > Math.abs(a.off[j + 1]) ? j : j + 1; this._relax([[a, k]]); hit++; } }
       }
@@ -128,19 +130,20 @@ export class World {
   clear(x, z, r, y) { return !this.city.collide(x, z, r, y); }
   cell(id) {
     let c = this.cells.get(id); if (c) return c;
-    c = { id, bumps: [], solids: [], parked: [], lamps: [], cows: [], stalls: [], barricades: [], boards: [], heaps: [], people: [], dogs: [], potholes: [] }; this.cells.set(id, c);
+    c = { id, bumps: [], solids: [], parked: [], lamps: [], cows: [], stalls: [], barricades: [], boards: [], heaps: [], people: [], walkers: [], poles: [], dogs: [], potholes: [] }; this.cells.set(id, c);
     const city = this.city, solid = (o) => { c.solids.push(o); return o; };
     const { count, items } = this._trees; for (let k = count[id]; k < count[id + 1]; k++) { const i = items[k] * 3, x = city.trees[i] * .2, z = city.trees[i + 1] * .2, g = city.ground(x, z); solid({ kind: 'tree', x, z, r: city.trees[i + 2] === 1 ? .22 : .32, y0: g - 1, y1: g + 4 }); }
     for (const [x, z] of this._pillars.get(id) || []) { const g = city.ground(x, z); if (city.surface(x, z, g + 2).kind !== 'under') solid({ kind: 'pillar', x, z, r: 1.0, y0: g - 1, y1: g + 11 }); }
-    let lastBoard = false;
+    let lastBoard = false; const own = !(city.opts && 'detail' in city.opts);
     for (const v of this._segs.get(id) || []) {
       const r = this.roads[Math.floor(v / 65536)], i = v % 65536, x0 = r.pts[i * 2], z0 = r.pts[i * 2 + 1], dx = r.pts[i * 2 + 2] - x0, dz = r.pts[i * 2 + 3] - z0, L = Math.hypot(dx, dz); if (L < 2) continue;
       const ux = dx / L, uz = dz / L, nx = -uz, nz = ux, w = r.width / 2, q = n => rnd(r.id, i, n), flat = Math.max(Math.abs(r.off[i]), Math.abs(r.off[i + 1])) < .05;
       const at = (t, side) => ({ x: x0 + dx * t + nx * side, z: z0 + dz * t + nz * side }), yaw = Math.atan2(-ux, -uz);
       const s0 = r.cum[i], s1 = r.cum[i + 1], every = (step, phase, fn) => { for (let s = Math.ceil((s0 - phase) / step) * step + phase; s < s1; s += step) fn((s - s0) / L, Math.round((s - phase) / step)); };
-      const land = city.landAt(x0, z0);
+      const land = city.landAt(x0, z0), bz = this.bazaar(x0, z0), village = bz > .15;
       // lamp posts on the bigger roads, flyovers too
-      if (r.rank <= 4 && !r.tunnel && r.off[i] > -.3) every(r.rank < 2 ? 38 : 34, 17, (t, k) => { const side = r.oneway ? 1 : (k & 1 ? 1 : -1), p = at(t, side * (w + (r.off[i] > .5 ? -.1 : .7))), o = r.off[i] + (r.off[i + 1] - r.off[i]) * t; if (this._onRoad(p.x, p.z, r, .2)) return; const y = o > .3 ? city.roadY(r, i, t, p.x, p.z) : city.ground(p.x, p.z); c.lamps.push({ x: p.x, y, z: p.z, yaw: Math.atan2(nx * -side, nz * -side), h: r.rank < 2 ? 10.5 : 8.2 }); if (o < .5) solid({ kind: 'lamp', x: p.x, z: p.z, r: .16, y0: y - 1, y1: y + 8 }); });
+      if (own && r.rank <= 4 && !r.tunnel && r.off[i] > -.3) every(r.rank < 2 ? 38 : 34, 17, (t, k) => { const side = r.oneway ? 1 : (k & 1 ? 1 : -1), p = at(t, side * (w + (r.off[i] > .5 ? -.1 : .7))), o = r.off[i] + (r.off[i + 1] - r.off[i]) * t; if (this._onRoad(p.x, p.z, r, .2)) return; const y = o > .3 ? city.roadY(r, i, t, p.x, p.z) : city.ground(p.x, p.z); c.lamps.push({ x: p.x, y, z: p.z, yaw: Math.atan2(nx * -side, nz * -side), h: r.rank < 2 ? 10.5 : 8.2 }); if (o < .5) solid({ kind: 'lamp', x: p.x, z: p.z, r: .16, y0: y - 1, y1: y + 8 }); });
+      if (!own && r.rank <= 6 && flat && !r.tunnel) { const step = r.rank < 5 ? 32 : 40; every(step, step / 2, t => { const p = at(t, -(w + .75)); if (this._onRoad(p.x, p.z, r, .1)) return; const y = city.ground(p.x, p.z); solid({ kind: 'lamp', x: p.x, z: p.z, r: .12, y0: y - 1, y1: y + 8 }); }); }
       if (!flat || r.tunnel) continue;
       const nearEnd = Math.min(s0, r.length - s1);
       // speed breakers
@@ -153,17 +156,23 @@ export class World {
         for (const side of [1, -1]) { if (rnd(r.id, k, side + 40) > (r.width > 5.5 ? .34 : .14)) continue; const d = w + (r.width > 5.5 ? .55 : .9), p = at(t, side * d); if (this._onRoad(p.x, p.z, r, .9) || !this.clear(p.x, p.z, 1.15, 0)) continue; c.parked.push({ x: p.x, z: p.z, yaw: yaw + (side > 0 ? 0 : Math.PI) + (rnd(k, r.id, 5) - .5) * .12, type: rnd(r.id, k, side + 50), tint: rnd(r.id, k, side + 60), id: r.id * 1e5 + k * 2 + (side > 0 ? 1 : 0) }); }
       });
       // cows own the middle of everything
-      if (r.rank >= 2 && r.rank <= 7 && nearEnd > 6) every(r.rank <= 4 ? 260 : 330, 60 + rnd(r.id, 3) * 150, (t, k) => {
-        if (rnd(r.id, k, 71) > .5) return; const n = 1 + Math.floor(rnd(r.id, k, 72) ** 2 * 4); for (let j = 0; j < n; j++) { const p = at(clamp(t + (rnd(r.id, k, 73 + j) - .5) * 9 / L, 0, 1), (rnd(r.id, k, 80 + j) - .5) * r.width * (j ? 1.4 : .9)); if (!this.clear(p.x, p.z, 1.2, 0)) continue; c.cows.push({ x: p.x, z: p.z, yaw: rnd(r.id, k, 90 + j) * 6.3, sit: rnd(r.id, k, 95 + j) < .45, tint: rnd(r.id, k, 99 + j) }); }
+      if (r.rank >= 2 && r.rank <= 7 && nearEnd > 6) every(village ? 95 : r.rank <= 4 ? 200 : 280, 40 + rnd(r.id, 3) * (village ? 50 : 140), (t, k) => {
+        if (rnd(r.id, k, 71) > .55) return; const n = 1 + Math.floor(rnd(r.id, k, 72) ** 2 * 4); for (let j = 0; j < n; j++) { const p = at(clamp(t + (rnd(r.id, k, 73 + j) - .5) * 9 / L, 0, 1), (rnd(r.id, k, 80 + j) - .5) * r.width * (j ? 1.4 : .9)); if (!this.clear(p.x, p.z, 1.2, 0)) continue; c.cows.push({ x: p.x, z: p.z, yaw: rnd(r.id, k, 90 + j) * 6.3, sit: rnd(r.id, k, 95 + j) < .45, tint: rnd(r.id, k, 99 + j) }); }
       });
       // tea stall or fruit cart on the shoulder, with its regulars
-      if (r.rank >= 2 && r.rank <= 6 && nearEnd > 4) every(r.rank <= 4 ? 170 : 380, 25 + rnd(r.id, 4) * 100, (t, k) => {
-        if (rnd(r.id, k, 31) > .55) return; const side = rnd(r.id, k, 32) < .5 ? 1 : -1, p = at(t, side * (w + 2.3)); if (this._onRoad(p.x, p.z, r, 1.4) || !this.clear(p.x, p.z, 1.7, 0)) return;
+      if (r.rank >= 2 && r.rank <= 6 && nearEnd > 4) every(village ? 38 : r.rank <= 4 ? 140 : 320, 18 + rnd(r.id, 4) * (village ? 20 : 100), (t, k) => {
+        if (rnd(r.id, k, 31) > .6) return; const side = rnd(r.id, k, 32) < .5 ? 1 : -1, p = at(t, side * (w + (village ? 1.35 : 2.3))); if (this._onRoad(p.x, p.z, r, 1.4) || !this.clear(p.x, p.z, 1.7, 0)) return;
         const chai = rnd(r.id, k, 33) < .55, face = Math.atan2(-nx * side, -nz * side) + Math.PI; c.stalls.push({ x: p.x, z: p.z, yaw: face, chai, id: r.id * 1e3 + k }); solid({ kind: chai ? 'stall' : 'cart', x: p.x, z: p.z, r: 1.05, y0: city.ground(p.x, p.z) - 1, y1: city.ground(p.x, p.z) + 2.4, ref: c.stalls.at(-1) });
         const n = 2 + Math.floor(rnd(r.id, k, 34) * 3); for (let j = 0; j < n; j++) { const a = j * 1.9 + rnd(r.id, k, 35), m = 1.9 + rnd(k, j, 36) * .7; const h = { x: p.x + nx * side * Math.abs(Math.cos(a)) * m * .6 + ux * Math.sin(a) * m, z: p.z + nz * side * Math.abs(Math.cos(a)) * m * .6 + uz * Math.sin(a) * m }; c.people.push({ ...h, yaw: Math.atan2(h.x - p.x, h.z - p.z), tint: rnd(r.id, k, 37 + j) }); }
       });
       if (r.rank >= 3 && r.rank <= 7 && nearEnd > 6) every(210, 70 + rnd(r.id, 6) * 100, (t, k) => { if (rnd(r.id, k, 61) > .5) return; const p = at(t, (rnd(r.id, k, 62) < .5 ? -1 : 1) * (w + .5)); c.dogs.push({ x: p.x, z: p.z, yaw: rnd(k, r.id, 63) * 6.3, tint: rnd(k, r.id, 64) }); });
       if (r.rank >= 5 && r.rank <= 7) every(60, 13, (t, k) => { if (rnd(r.id, k, 65) > .4) return; const p = at(t, (rnd(r.id, k, 66) - .5) * r.width * .7); c.potholes.push({ kind: 'hole', x: p.x, z: p.z, r: .55 + rnd(k, r.id, 67) * .6, y: city.roadY(r, i, t, p.x, p.z), a: rnd(k, r.id, 68) * 6 }); });
+      // people on foot, at the edge of the road because there is a parked car on the footpath
+      if (r.rank >= 2 && r.rank <= 7 && L > 5) every(village ? 13 : r.rank <= 4 ? 75 : 48, rnd(r.id, 11) * 12, (t, k) => {
+        if (rnd(r.id, k, 111) > .4 + bz * .6) return; const side = rnd(r.id, k, 112) < .5 ? -1 : 1, off = side * (w + .15 + rnd(r.id, k, 113) * (r.rank <= 4 ? 1.3 : .4)), p = at(t, off); if (!this.clear(p.x, p.z, .7, 0) || this._onRoad(p.x, p.z, r, .2)) return; c.walkers.push({ x: p.x, z: p.z, ux, uz, a: -Math.min(L * t, 14), b: Math.min(L * (1 - t), 14), s: rnd(r.id, k, 114) * 28, dir: rnd(r.id, k, 115) < .5 ? 1 : -1, v: 1.05 + rnd(r.id, k, 116) * .5, tint: rnd(r.id, k, 117), type: rnd(r.id, k, 118) });
+      });
+      // wires: every pole knows every other pole
+      if (r.rank >= 5 && r.rank <= 7 && r.length > 40 && (village || rnd(r.id, 12) < .25)) every(27, 9, (t, k) => { const side = rnd(r.id, 13) < .5 ? 1 : -1, p = at(t, side * (w + .5)); if (this._onRoad(p.x, p.z, r, .2) || !this.clear(p.x, p.z, .25, 0)) return; const y = city.ground(p.x, p.z); c.poles.push({ x: p.x, z: p.z, y, yaw, k: r.id * 1000 + k }); solid({ kind: 'lamp', x: p.x, z: p.z, r: .14, y0: y - 1, y1: y + 7 }); });
       // hoardings
       if (r.rank <= 3 && !lastBoard) every(r.rank < 2 ? 300 : 380, 90 + rnd(r.id, 7) * 120, (t, k) => {
         const side = r.oneway ? -1 : (rnd(r.id, k, 44) < .5 ? 1 : -1); for (const d of [w + 7.5, w + 11, w + 5]) { const p = at(t, side * d); if (this._onRoad(p.x, p.z, null, 5.2) || !this.clear(p.x, p.z, 5.5, 0)) continue; lastBoard = true; c.boards.push({ x: p.x, z: p.z, yaw: Math.atan2(-ux, -uz) + (side < 0 ? Math.PI : 0) + .24, text: Math.floor(rnd(r.id, k, 45) * 1e6) }); solid({ kind: 'pole', x: p.x, z: p.z, r: .35, y0: city.ground(p.x, p.z) - 1, y1: city.ground(p.x, p.z) + 11 }); return; }
@@ -177,6 +186,8 @@ export class World {
     for (const b of c.barricades) solid({ kind: 'barricade', x: b.x, z: b.z, r: b.r, y0: city.ground(b.x, b.z) - 1, y1: city.ground(b.x, b.z) + 1.4, ref: b });
     this._piers(c, id); return c;
   }
+  /** 0..1: how much this spot is an old bazaar or an urban village, with everything on the street. */
+  bazaar(x, z) { let b = 0; for (const [cx, cz, r] of OLD) b = Math.max(b, 1 - Math.hypot(x - cx, z - cz) / r); return Math.max(0, Math.min(1, b * 2)); }
   _onRoad(x, z, not, pad) { let hit = false; this.city._eachSeg(x, z, pad + 9, (r, i, t, d) => { if (r !== not && d < r.width / 2 + pad) hit = true; }); return hit; }
   // Flyover piers live only in the engine's concrete mesh, so read them back from it once that chunk exists.
   _piers(c, id) {
@@ -213,7 +224,7 @@ export class World {
   /** Is there a retaining wall, ramp side or parapet at this point for a body whose floor is at h? */
   walled(x, z, h, from) {
     const s = this.city.surface(x, z, h + 1.9);
-    if (s.y > h + .62) { if ((s.kind === 'ground' || s.kind === 'road') && from !== 'under') return false; const own = this.city.surface(x, z, h - .7); return own.y > h + .62 || own.y < h - (from ? 1.05 : 9); }
+    if (s.y > h + .62) { if (s.kind === 'bridge' && from !== 'under' && s.y < h + 2.6) return true; if ((s.kind === 'ground' || s.kind === 'road') && from !== 'under') return false; const own = this.city.surface(x, z, h - .7); return own.y > h + .62 || own.y < h - (from ? 1.05 : 9); }
     return from === 'bridge' && s.y < h - 1.05;
   }
 }

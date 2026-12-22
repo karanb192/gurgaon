@@ -12,7 +12,7 @@ export class Vehicle {
   }
   place(x, z, yaw, y) {
     const s = this.world.city.surface(x, z, y ?? this.world.city.ground(x, z) + 2); Object.assign(this, { x, z, yaw, y: s.y, vx: 0, vz: 0, vy: 0, wy: 0, pitch: 0, wp: 0, roll: 0, wr: 0, steer: 0, slopeF: 0, slopeR: 0, gear: 1, rpm: 900, shift: 0, air: 0, airTop: 0, speed: 0, vF: 0, vR: 0, slip: 0, on: s.kind, road: s.road, stuck: 0, fx: 0, brakeLight: false, soft: false, launchY: s.y });
-    this.world.near.x = 1e9; this.world.focus(x, z); this.wheels.forEach(w => { w.y = s.y; w.comp = STATIC; }); this._settle(); this.safe = { x, z, yaw, y: this.y };
+    this._deck = null; this.world.near.x = 1e9; this.world.focus(x, z); this.wheels.forEach(w => { w.y = s.y; w.comp = STATIC; }); this._settle(); this.safe = { x, z, yaw, y: this.y };
   }
   _settle() { // sit on whatever slope is here
     const f = this.fwd(), h = {}; for (const w of this.wheels) { const p = this.world.floor(this.x + f.rx * w.lx + f.x * w.lf, this.z + f.rz * w.lx + f.z * w.lf, this.y, w.probe); w.y = p ? p.y : this.y; }
@@ -88,6 +88,10 @@ export class Vehicle {
     if (this.air < .2 || Math.abs(s.y - this.y) < .7) { this.on = s.kind; this.road = s.road; }
     const over = this.y - c.ground(this.x, this.z), from = this.on === 'under' && over < -.9 ? 'under' : this.on === 'bridge' && over > .95 && this.y - s.y < .8 ? 'bridge' : '';
     let jam = false;
+    // the middle of the car never crosses a parapet unless it is flying over it
+    if (over > .95 && s.kind === 'bridge' && Math.abs(this.y - s.y) < .8) this._deck = { x: this.x, z: this.z, y: s.y };
+    else if (this._deck && s.y < this.y - 1.05 && this.y < this._deck.y + 1.3 && Math.hypot(this._deck.x - this.x, this._deck.z - this.z) < 5) { const D = this._deck, dx = D.x - this.x, dz = D.z - this.z, d = Math.hypot(dx, dz) || 1; this.x = D.x; this.z = D.z; this._bounce(0, dx / d, dz / d, .15, 'concrete'); }
+    else if (this._deck && !(this.y > s.y + 1.05)) this._deck = null;
     // buildings, trees, poles, pillars
     for (const lf of [1.12, 0, -1.12]) {
       const px = this.x + f.x * lf, pz = this.z + f.z * lf, h = c.collide(px, pz, S.halfW, this.y + .4);

@@ -72,13 +72,13 @@ void main(){o=vec4(0);int r=int(gl_FragCoord.x);float n=0.;for(int i=0;i<256;i++
 const PACK = HEAD + `uniform sampler2D uS;out vec4 o;void main(){ivec2 c=ivec2(gl_FragCoord.xy)*2;
  o=vec4(texelFetch(uS,c,0).x,texelFetch(uS,c+ivec2(1,0),0).x,texelFetch(uS,c+ivec2(0,1),0).x,texelFetch(uS,c+ivec2(1,1),0).x)/2.55;}`;
 // What the renderer sees: x = water surface minus the cell's visible floor (negative = dry), yz = velocity, w = depth.
-const VIEW = HEAD + `uniform sampler2D uS,uQ,uBed,uBase;out vec4 o;
+const VIEW = HEAD + `uniform sampler2D uS,uQ,uBed,uBase;uniform float uPeak;out vec4 o;
 void main(){
-  ivec2 c=ivec2(gl_FragCoord.xy);vec4 b=texelFetch(uBed,c,0),q=texelFetch(uQ,c,0);float h=texelFetch(uS,c,0).x,base=texelFetch(uBase,c,0).x,off=base-b.x;
+  ivec2 c=ivec2(gl_FragCoord.xy);vec4 b=texelFetch(uBed,c,0),q=texelFetch(uQ,c,0);vec4 st=texelFetch(uS,c,0);float h=mix(st.x,st.w,uPeak),base=texelFetch(uBase,c,0).x,off=base-b.x;
   vec2 v=.5*vec2(q.x+(c.x>0?texelFetch(uQ,c-ivec2(1,0),0).x:0.),q.y+(c.y>0?texelFetch(uQ,c-ivec2(0,1),0).y:0.))/(b.y*max(h,.05));
   if(h>.02){o=vec4(h,v,h);return;}
   float w=0.,e=0.;                                                     // dry: borrow the level next door if it sits below this floor
-  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ivec2 k=clamp(c+ivec2(i,j),ivec2(0),ivec2(N-1));float g=texelFetch(uS,k,0).x;if(g>.02){float l=g+texelFetch(uBase,k,0).x;if(l<base+.06){e+=l*g;w+=g;}}}
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ivec2 k=clamp(c+ivec2(i,j),ivec2(0),ivec2(N-1));vec4 sk=texelFetch(uS,k,0);float g=mix(sk.x,sk.w,uPeak);if(g>.02){float l=g+texelFetch(uBase,k,0).x;if(l<base+.06){e+=l*g;w+=g;}}}
   o=vec4(w>0.?max(e/w-base,-30.):-.25,v,h);
 }`;
 
@@ -119,7 +119,7 @@ export class FloodSim {
     this.rain = { uCell: { value: Array.from({ length: CELLS }, () => new THREE.Vector4(0, 0, 1, 0)) }, uRain: { value: new THREE.Vector4() } };
     this.pumps = []; const pu = { uPump: { value: Array.from({ length: 48 }, () => new THREE.Vector4()) }, uPumpQ: { value: new Array(48).fill(0) } }; this.pu = pu;
     const mat = (f, u) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: f, uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v && v.value !== undefined ? v : { value: v }])), depthTest: false, depthWrite: false, blending: THREE.NoBlending });
-    this.m = { flux: mat(FLUX, { uS: null, uQ: null, uBed: this.tBed, ...this.rain }), depth: mat(DEPTH, { uS: null, uQ: null, uBed: this.tBed, uSoil: this.tSoil, uFlag: this.tFlag, ...pu }), sum0: mat(SUM0, { uS: null, uQ: null, uBed: this.tBed, uFlag: this.tFlag }), sumN: mat(SUMN, { uA: null, uB: null }), site: mat(SITE, { uS: null, uList: this.tList }), pack: mat(PACK, { uS: null }), view: mat(VIEW, { uS: null, uQ: null, uBed: this.tBed, uBase: this.tBase }) };
+    this.m = { flux: mat(FLUX, { uS: null, uQ: null, uBed: this.tBed, ...this.rain }), depth: mat(DEPTH, { uS: null, uQ: null, uBed: this.tBed, uSoil: this.tSoil, uFlag: this.tFlag, ...pu }), sum0: mat(SUM0, { uS: null, uQ: null, uBed: this.tBed, uFlag: this.tFlag }), sumN: mat(SUMN, { uA: null, uB: null }), site: mat(SITE, { uS: null, uList: this.tList }), pack: mat(PACK, { uS: null }), view: mat(VIEW, { uS: null, uQ: null, uBed: this.tBed, uBase: this.tBase, uPeak: 0 }) };
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.tri = new THREE.Mesh(g); this.tri.frustumCulled = false; this.cam = new THREE.Camera(); this.sc = new THREE.Scene(); this.sc.matrixWorldAutoUpdate = false; this.sc.add(this.tri);
     this.reset();
   }
@@ -142,7 +142,7 @@ export class FloodSim {
     }
     this.r.setRenderTarget(null);
   }
-  updateView() { this._run(this.m.view, this.view, { uS: this.S[0].texture, uQ: this.Q[0].texture }); this.r.setRenderTarget(null); }
+  updateView(peak = false) { this._run(this.m.view, this.view, { uPeak: peak ? 1 : 0, uS: this.S[0].texture, uQ: this.Q[0].texture }); this.r.setRenderTarget(null); }
 
   // ---- reading back
   _reduce() { this._run(this.m.sum0, this.red[0], { uS: this.S[0].texture, uQ: this.Q[0].texture }); for (let i = 1; i < 5; i++) this._run(this.m.sumN, this.red[i], { uA: this.red[i - 1].textures[0], uB: this.red[i - 1].textures[1] }); }

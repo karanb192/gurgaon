@@ -16,7 +16,10 @@ const MIX = {
   dirt: { tractor: 4, bike: 3, milk: 2, scooter: 1 },
 };
 const TINT = { hatch: ['#d8d6cf', '#c2c6c8', '#8c1f22', '#8f9497', '#2f4468', '#e6e3da', '#c26a2a'], sedan: ['#d8d6cf', '#25282c', '#8f9497', '#5a3a2c', '#e6e3da'], suv: ['#e0ded7', '#1d1f22', '#3a4148', '#7d1d20', '#e0ded7', '#8b8f91'], erick: ['#1f8a57', '#c2271f', '#2a62a8', '#1f8a57'], bus: ['#e9e6da', '#d8dfe2', '#c23a2b'], truck: ['#d9761b', '#c2571b', '#d99a1b', '#a8391f'], tempo: ['#e6e3da', '#d8d6cf', '#c9a227'], tractor: ['#b3231d', '#2a62a8', '#1d6b46'], scooter: ['#e6e3da', '#7d1d20', '#5b6b8c', '#d9a62e'], bike: ['#1b1c1e', '#7d1d20', '#24436b'], rider: ['#1b1c1e'], milk: ['#1b1c1e', '#7d1d20'], auto: ['#ffffff'] };
+const STOP = { x: 0, z: 0, wid: 0, len: 0, stop: true };
 const pickW = (m, r) => { let s = 0; for (const k in m) s += m[k]; r *= s; for (const k in m) if ((r -= m[k]) <= 0) return k; return Object.keys(m)[0]; };
+
+const small2 = k => KIND[k].n >= .9;
 
 export class Traffic {
   constructor(scene, world, mat, models, o) {
@@ -25,17 +28,17 @@ export class Traffic {
   }
   clear() { this.list.length = 0; this.cands.length = 0; this.ct = 0; }
   _candidates(x, z) {
-    const R = this.range, out = this.cands; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .25][r.rank]; if (!w) return; const g = (r === this.mine ? 3 : 1) * (d < 130 ? 1.5 : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 700);
+    const R = this.range, out = this.cands, f = this.f || { x: 0, z: -1 }; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .25][r.rank]; if (!w) return; const px = r.pts[i * 2] - x, pz = r.pts[i * 2 + 1] - z, fw = px * f.x + pz * f.z, sd = Math.abs(px * f.z - pz * f.x), line = sd < 26 + Math.abs(fw) * .12, g = (line ? (fw > 0 ? 7 : 3) : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 1500); this.stops = this.w.city.signals.filter(q => Math.hypot(q[0] - x, q[1] - z) < R);
   }
   spawn(x, z, near, cam) {
     const L = this.cands, n = L.length / 4; if (!n) return; const q = this.rand() * this.sum; let a = 0, b = n - 1; while (a < b) { const m = a + b >> 1; if (L[m * 4] < q) a = m + 1; else b = m; } const r = L[a * 4 + 1], i = L[a * 4 + 2], px = r.pts[i * 2], pz = r.pts[i * 2 + 1], d = Math.hypot(px - x, pz - z);
-    if (d < near) return; if (cam && d < 190) { const f = cam.f, dx = px - cam.x, dz = pz - cam.z, l = Math.hypot(dx, dz) || 1; if ((dx * f.x + dz * f.z) / l > .45) return; }
+    if (d < near) return; if (cam && d < 175) { const f = cam.f, dx = px - cam.x, dz = pz - cam.z, l = Math.hypot(dx, dz) || 1; if ((dx * f.x + dz * f.z) / l > .45) return; }
     const kind = pickW(r.rank < 2 || r.rank === 9 || r.rank === 10 ? MIX.fast : r.rank === 14 ? MIX.dirt : r.rank < 5 || r.rank > 9 ? MIX.main : MIX.lane, this.rand()), K = KIND[kind], small = K.n >= .9; let dir = r.oneway ? 1 : this.rand() < .5 ? 1 : -1; const wrong = r.oneway && r.rank < 9 && r.width > 6 && small && this.rand() < .16 * this.wrongs; if (wrong) dir = -1;
     return this.add(kind, r, i, dir, wrong);
   }
   add(kind, r, i, dir, wrong = false) {
     const M = this.models[kind], K = KIND[kind], T = TINT[kind]; if (dir > 0) i = Math.min(i, r.n - 2); else i = Math.max(i, 1); const big = M.wid > 2, n = lanes(r), lane = big ? 0 : this.rand() * n | 0;
-    const a = { kind, K, len: M.len, wid: M.wid, mass: M.mass, r, i, dir, u: 0, lane, wrong, off: 0, shift: 0, shiftT: 0, v: CRUISE[r.rank] * K.v * .7, vmax: .86 + this.rand() * .3, x: 0, z: 0, y: 0, yaw: 0, pitch: 0, roll: 0, vx: 0, vz: 0, brake: 0, tint: T[this.rand() * T.length | 0], dust: this.rand() * .6 + (kind === 'truck' || kind === 'tractor' ? .2 : 0), still: 0, honk: 2 + this.rand() * 14, knock: 0, spin: 0, seed: this.rand(), back: this.rand() * 3 | 0, turn: 0 };
+    const a = { kind, K, len: M.len, wid: M.wid, mass: M.mass, r, i, dir, u: 0, lane, wrong, off: 0, shift: 0, shiftT: 0, v: CRUISE[r.rank] * K.v * .7, vmax: .86 + this.rand() * .3, x: 0, z: 0, y: 0, yaw: 0, pitch: 0, roll: 0, vx: 0, vz: 0, brake: 0, tint: T[this.rand() * T.length | 0], dust: this.rand() * .6 + (kind === 'truck' || kind === 'tractor' ? .2 : 0), still: 0, honk: 2 + this.rand() * 14, knock: 0, spin: 0, seed: this.rand(), jump: wrong || small2(kind) && this.rand() < .45, back: this.rand() * 3 | 0, turn: 0 };
     a.off = this._off(a); const p = this._point(a); for (const b of this.list) if (Math.hypot(b.x - p.x, b.z - p.z) < (b.len + a.len) / 2 + 3) return; if (r.rank >= 5 && this.w.city.collide(p.x, p.z, a.wid / 2, 0)) return;
     a.x = p.x; a.z = p.z; a.yaw = Math.atan2(-p.dx, -p.dz); a.y = this.w.city.roadY(r, clamp(dir > 0 ? i : i - 1, 0, r.n - 2), dir > 0 ? 0 : 1, a.x, a.z); a.hit = (ix, iz, w, pow) => { if (pow < 1.2) return; a.knock = Math.min(2.6, .5 + pow * .16); a.kx = (a.kx || 0) + ix + a.vx * .6; a.kz = (a.kz || 0) + iz + a.vz * .6; a.spin = clamp(a.spin + w, -4, 4); a.v = 0; a.angry = 3; }; this._step(a, a.len * .5 + 2); this.list.push(a); return a;
   }
@@ -53,11 +56,11 @@ export class Traffic {
   }
   /** car: the player's Vehicle. blocks: cows. cam: {x,z,f} hides spawning. */
   update(dt, car, blocks, cam, instant) {
-    this.t += dt; const W = this.w.city, L = this.list, R = this.range; this.ct -= dt; if (this.ct <= 0 || !this.cands.length) { this.ct = 1.6; if (car.road) this.mine = car.road; this._candidates(car.x, car.z); }
-    const want = Math.round(this.max * this.busy * (.25 + .75 * this.density)); if (instant) for (let i = 0; i < 400 && L.length < want; i++) this.spawn(car.x, car.z, 24); else for (let i = 0; i < 3 && L.length < want; i++) this.spawn(car.x, car.z, 80, cam);
+    this.t += dt; const W = this.w.city, L = this.list, R = this.range; this.ct -= dt; if (this.ct <= 0 || !this.cands.length) { this.ct = 1.6; if (car.fwd) { const f = car.fwd(); this.f = car.vF < -3 ? { x: -f.x, z: -f.z } : f; } this._candidates(car.x, car.z); }
+    const want = Math.round(this.max * this.busy * (.25 + .75 * this.density)); if (instant) for (let i = 0; i < 400 && L.length < want; i++) this.spawn(car.x, car.z, 24); else for (let i = 0; i < 6 && L.length < want; i++) this.spawn(car.x, car.z, 80, cam);
     const me = { x: car.x, z: car.z, y: car.y, vx: car.vx, vz: car.vz, len: 4.1, wid: 1.9, me: true };
     for (let q = L.length - 1; q >= 0; q--) {
-      const a = L[q], d = Math.hypot(a.x - car.x, a.z - car.z); a.d = d; let gone = d > R + 40 || a.end || Math.max(Math.abs(a.x), Math.abs(a.z)) > W.half - 30; if (a.still > 14 && d > 60) gone = true; if (gone && a.end && d < 120 && cam) { a.end = false; a.dir *= -1; a.i = clamp(a.i, a.dir > 0 ? 0 : 1, a.dir > 0 ? a.r.n - 2 : a.r.n - 1); if (a.r.oneway) a.wrong = !a.wrong; gone = false; a.u = 0; a.off = this._off(a); } if (gone) { L[q] = L.at(-1); L.pop(); continue; }
+      const a = L[q], d = Math.hypot(a.x - car.x, a.z - car.z); a.d = d; let gone = d > R + 40 || a.end || Math.max(Math.abs(a.x), Math.abs(a.z)) > W.half - 30; if (a.still > 25 && d > 60) gone = true; if (cam && d > 105 && (a.x - cam.x) * cam.f.x + (a.z - cam.z) * cam.f.z < -90) gone = true; if (gone && a.end && d < 120 && cam) { a.end = false; a.dir *= -1; a.i = clamp(a.i, a.dir > 0 ? 0 : 1, a.dir > 0 ? a.r.n - 2 : a.r.n - 1); if (a.r.oneway) a.wrong = !a.wrong; gone = false; a.u = 0; a.off = this._off(a); } if (gone) { L[q] = L.at(-1); L.pop(); continue; }
       const f0 = -Math.sin(a.yaw), f1 = -Math.cos(a.yaw);
       if (a.knock > 0) { // shoved: slide, spin, then remember where it was going
         a.knock -= dt; a.x += a.kx * dt; a.z += a.kz * dt; a.yaw += a.spin * dt; const k = Math.exp(-dt * 2.2); a.kx *= k; a.kz *= k; a.spin *= k; a.vx = a.kx; a.vz = a.kz; const h = W.collide(a.x, a.z, a.wid / 2, a.y + .5); if (h) { a.x = h.x; a.z = h.z; } a.brake = 1; a.roll += (clamp(a.spin * .06, -.2, .2) - a.roll) * dt * 6; this._height(a, dt, W); if (a.knock <= 0) { a.kx = a.kz = a.spin = 0; } continue;
@@ -65,13 +68,14 @@ export class Traffic {
       // who is in the way?
       let gap = 1e9, lead = null, lv = 0; const see = 8 + a.v * 2.4, look = b => { const dx = b.x - a.x, dz = b.z - a.z; if (dx > see || dx < -see || dz > see || dz < -see) return; const fw = dx * f0 + dz * f1; if (fw < 0) return; if (Math.abs((b.y ?? a.y) - a.y) > 2.6) return; const sd = Math.abs(dx * -f1 + dz * f0); if (sd > (a.wid + b.wid) / 2 + .22 + (b.me ? .2 : 0)) return; const g = fw - (a.len + b.len) / 2; if (g < gap) { gap = g; lead = b; lv = (b.vx || 0) * f0 + (b.vz || 0) * f1; } };
       for (const b of L) if (b !== a) look(b); look(me); for (const b of blocks) look(b);
+      if (this.stops && !a.jump) for (const q of this.stops) { const dx = q[0] - a.x, dz = q[1] - a.z, l = Math.hypot(dx, dz); if (l > see + 14 || l < 9) continue; const c = (dx * f0 + dz * f1) / l; if (c < .86) continue; const ew = Math.abs(f0) > Math.abs(f1), red = ((this.t + q[0] * .1) % 26 < 13) === ew; if (!red) continue; const g = l * c - 13 - a.len / 2; if (g > -3 && g < gap) { gap = Math.max(.3, g); lead = STOP; lv = 0; } }
       let vt = CRUISE[a.r.rank] * a.K.v * a.vmax; if (a.wrong) vt *= .62; const pt = this._point(a), hx = pt.x - a.x, hz = pt.z - a.z, want = Math.atan2(-hx, -hz), err = Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)); vt *= clamp(1.25 - Math.abs(err) * 1.5, .25, 1); if (a.rush > 0) { a.rush -= dt; vt *= 1.25; }
       let acc = a.K.a * (1 - (a.v / Math.max(vt, .5)) ** 3); if (lead) { const s0 = lead.me && !a.angry ? 2.2 : 1.6, dv = a.v - lv, need = s0 + Math.max(0, a.v * (1.1 - a.K.n * .35) + a.v * dv / (2 * Math.sqrt(a.K.a * 3.2))); acc -= a.K.a * (need / Math.max(gap, .4)) ** 2; if (gap < .5 && dv > 0) acc = -9; }
       acc = clamp(acc, -8.5, a.K.a); a.brake += ((acc < -.9 || a.v < .3 ? 1 : 0) - a.brake) * Math.min(1, dt * 9); a.v = Math.max(0, a.v + acc * dt);
       // go round: try the other side of whatever is slower
-      a.shiftT -= dt; if (lead && gap < 6 + a.v * 1.4 && lv < vt * .7 && a.shiftT < 0) { const sd = (lead.x - a.x) * -f1 + (lead.z - a.z) * f0, need = (a.wid + lead.wid) / 2 + .55, half = a.r.width / 2 - a.wid / 2 + (a.K.n > .8 ? .8 : .2); let best = 0, bc = 1e9; for (const s of [1, -1]) { const o = a.off + a.shift + sd + s * need; if (Math.abs(o) > half) continue; if (!this._free(a, sd + s * need, f0, f1, me)) continue; const c = Math.abs(o - a.off) + (s < 0 ? .7 : 0) + (o > 0 && !a.r.oneway ? 1.2 : 0); if (c < bc) { bc = c; best = o - a.off; } } if (bc < 1e8 && this.rand() < a.K.n + .25) { a.shift2 = best; a.shiftT = 2 + this.rand() * 2; } else a.shiftT = .5; } else if (a.shiftT < -1.2 && a.shift2) a.shift2 = 0;
+      a.shiftT -= dt; if (lead && !lead.stop && gap < 6 + a.v * 1.4 && lv < vt * .7 && a.shiftT < 0) { const sd = (lead.x - a.x) * -f1 + (lead.z - a.z) * f0, need = (a.wid + lead.wid) / 2 + .55, half = a.r.width / 2 - a.wid / 2 + (a.K.n > .8 ? .8 : .2); let best = 0, bc = 1e9; for (const s of [1, -1]) { const o = a.off + a.shift + sd + s * need; if (Math.abs(o) > half) continue; if (!this._free(a, sd + s * need, f0, f1, me)) continue; const c = Math.abs(o - a.off) + (s < 0 ? .7 : 0) + (o > 0 && !a.r.oneway ? 1.2 : 0); if (c < bc) { bc = c; best = o - a.off; } } if (bc < 1e8 && this.rand() < a.K.n + .25) { a.shift2 = best; a.shiftT = 2 + this.rand() * 2; } else a.shiftT = .5; } else if (a.shiftT < -1.2 && a.shift2) a.shift2 = 0;
       if (a.want !== undefined) { a.off += (a.want - a.off) * Math.min(1, dt * 1.2); } a.shift += clamp((a.shift2 || 0) - a.shift, -dt * 2.2, dt * 2.2) * (a.v > .4 || gap < 4 ? 1 : 0);
-      a.still = a.v < .3 ? a.still + dt : 0; if (a.still > 5 && lead && !lead.me && d > 25) a.v = 1.2; // someone always finds a gap
+      a.still = a.v < .3 ? a.still + dt : 0; if (a.still > 5 && lead && !lead.me && !lead.stop && d > 25) a.v = 1.2; // someone always finds a gap
       // chase the carrot
       const reach = a.len * .5 + 2 + a.v * .45, dist = Math.hypot(hx, hz); if (dist < reach) this._step(a, reach - dist); const rate = clamp((a.v + .6) / (a.len * .62), 0, 2.6); a.yaw += clamp(err * 3.2, -rate, rate) * dt * Math.min(1, a.v * 1.5);
       const n0 = -Math.sin(a.yaw), n1 = -Math.cos(a.yaw); a.vx = n0 * a.v; a.vz = n1 * a.v; a.x += a.vx * dt; a.z += a.vz * dt; const lean = clamp(err * a.v * (a.wid < 1 ? -.05 : .012), -.4, .4); a.roll += (lean - a.roll) * dt * 5; this._height(a, dt, W);

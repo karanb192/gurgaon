@@ -23,8 +23,9 @@ const E = new THREE.Euler(), Q = new THREE.Quaternion(), X = new THREE.Matrix4()
 
 export class Dress {
   constructor(scene, world, mat, models, o) {
+    const pm = M.paintMaterial(o.uniforms, { walk: true });
     this.w = world; this.o = o; this.range = o.range; const H = (s, n, sh) => new Herd(scene, s, mat, n, sh); const k = o.density;
-    this.h = { hatch: H(models.hatch.shape, 160 * k), sedan: H(models.sedan.shape, 160 * k), suv: H(models.suv.shape, 120 * k), auto: H(models.auto.shape, 50), scooter: H(M.parkedBike(), 90 * k), cow: H(M.cow(false), 90), cowSit: H(M.cow(true), 60), head: H(M.cowHead(), 150), chai: H(M.stall(true), 40), cart: H(M.stall(false), 40), a: H(M.person({ kurta: true }), 90), b: H(M.person({ arms: 'fold' }), 90), c: H(M.person({ sari: true }), 90), dog: H(M.dog(), 60), bar: H(M.barricade(), 30), brk: H(M.breaker(true), 80, false), brk2: H(M.breaker(false), 80, false), heap: H(M.heap(), 60), hole: H(M.pothole(), 90, false), lamp: H(M.lampPost(), 260 * k), frame: H(M.boardFrame(), 30) };
+    this.h = { hatch: H(models.hatch.shape, 160 * k), sedan: H(models.sedan.shape, 160 * k), suv: H(models.suv.shape, 120 * k), auto: H(models.auto.shape, 50), scooter: H(M.parkedBike(), 90 * k), cow: H(M.cow(false), 90), cowSit: H(M.cow(true), 60), head: H(M.cowHead(), 150), chai: H(M.stall(true), 40), cart: H(M.stall(false), 40), a: new Herd(scene, M.person({ legs: '#d9d2c0' }), pm, 170), b: new Herd(scene, M.person({}), pm, 170), c: new Herd(scene, M.person({ sari: true }), pm, 130), pole: H(M.pole(), 170), dog: H(M.dog(), 60), bar: H(M.barricade(), 30), brk: H(M.breaker(true), 80, false), brk2: H(M.breaker(false), 80, false), heap: H(M.heap(), 60), hole: H(M.pothole(), 90, false), lamp: H(M.lampPost(), 260 * k), frame: H(M.boardFrame(), 30) }; this.moving = new Set(['head', 'dog', 'a', 'b', 'c', 'cow', 'cowSit'].map(k => this.h[k])); this.wires = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9000 * 3), 3)), new THREE.LineBasicMaterial({ color: '#17171a', transparent: true, opacity: .8 })); this.wires.frustumCulled = false; scene.add(this.wires); this.walkers = [];
     this.boards = boardMesh(scene, o.boards); this.cows = []; this.people = []; this.dogs = []; this.at = { x: 1e9, z: 1e9 }; this.todo = []; this.ownLamps = !('detail' in world.city.opts); this.t = 0; this.dirty = true;
   }
   /** Build a few missing cells per frame, nearest first, then refill the instances when the car has moved on. */
@@ -35,7 +36,7 @@ export class Dress {
   }
   warm(x, z) { this.update(x, z, 0, 1e9); }
   _fill() {
-    const h = this.h, H = Object.values(h), city = this.w.city; for (const k of H) if (k !== h.head && k !== h.dog && k !== h.a && k !== h.b && k !== h.c && k !== h.cow && k !== h.cowSit) k.begin(); this.boards.begin(); this.cows.length = this.people.length = this.dogs.length = 0;
+    const h = this.h, H = Object.values(h), city = this.w.city; for (const k of H) if (!this.moving.has(k)) k.begin(); this.boards.begin(); this.cows.length = this.people.length = this.dogs.length = this.walkers.length = 0; const poles = [];
     for (const [d, id] of this.list) {
       const c = this.w.cells.get(id); if (!c) continue;
       if (d < 330) for (const p of c.parked) { const t = p.type, y = city.surface(p.x, p.z, city.ground(p.x, p.z) + 1).y, k = t < .3 ? h.hatch : t < .5 ? h.sedan : t < .66 ? h.suv : t < .72 ? h.auto : h.scooter; p.len = k === h.scooter ? 1.8 : 4; p.y = y; if (k === h.scooter) { const f = [-Math.sin(p.yaw), -Math.cos(p.yaw)]; for (let i = 0; i < 3; i++) k.put(p.x + f[0] * (i * .85 - .85), y, p.z + f[1] * (i * .85 - .85), p.yaw, pick(CARS, rnd(p.id, i)), .14, 0, 1, 1, 1, [0, 0, 0, .3]); } else k.put(p.x, y, p.z, p.yaw, pick(CARS, p.tint), 0, 0, 1, 1, 1, [0, 0, 0, .15 + rnd(p.id, 3) * .6]); }
@@ -45,13 +46,17 @@ export class Dress {
       for (const q of c.potholes) if (d < 240) h.hole.put(q.x, q.y, q.z, q.a, null, 0, 0, q.r, 1, q.r * .8);
       if (this.ownLamps) for (const l of c.lamps) h.lamp.put(l.x, l.y, l.z, l.yaw, null, 0, 0, 1.6, l.h, 6, [0, 1, 0, 0]);
       for (const b of c.boards) { h.frame.put(b.x, city.ground(b.x, b.z), b.z, b.yaw); this.boards.put(b, city.ground(b.x, b.z)); }
-      if (d < 300) { this.cows.push(...c.cows); this.people.push(...c.people); this.dogs.push(...c.dogs); }
+      if (d < 300) { this.cows.push(...c.cows); this.people.push(...c.people); this.dogs.push(...c.dogs); this.walkers.push(...c.walkers); }
+      if (d < 260) for (const p of c.poles) { h.pole.put(p.x, p.y, p.z, p.yaw); poles.push(p); }
     }
-    for (const k of H) if (k !== h.head && k !== h.dog && k !== h.a && k !== h.b && k !== h.c && k !== h.cow && k !== h.cowSit) k.end(); this.boards.end();
+    for (const k of H) if (!this.moving.has(k)) k.end(); this.boards.end(); this._wire(poles);
+  }
+  _wire(poles) {
+    const by = new Map(poles.map(p => [p.k, p])), A = this.wires.geometry.attributes.position, max = A.count; let n = 0; for (const p of poles) { const q = by.get(p.k + 1); if (!q || Math.hypot(p.x - q.x, p.z - q.z) > 45) continue; const c = Math.cos(p.yaw), s = -Math.sin(p.yaw); for (const [o, y, sag] of [[-.6, 6.75, .7], [0, 6.75, .9], [.6, 6.75, .6], [-.35, 6.22, 1.3], [.3, 6.22, 1.0]]) for (let i = 0; i < 6; i++) { if (n + 2 > max) break; for (const t of [i / 6, (i + 1) / 6]) A.setXYZ(n++, p.x + (q.x - p.x) * t + c * o, p.y + (q.y - p.y) * t + y - sag * 4 * t * (1 - t), p.z + (q.z - p.z) * t + s * o); } } this.wires.geometry.setDrawRange(0, n); A.needsUpdate = true;
   }
   /** Things that breathe. car = {x,z,y,speed}, horn = seconds since the horn last sounded. */
   live(car, dt, horn, on) {
-    const h = this.h, city = this.w.city, t = this.t; for (const k of [h.head, h.dog, h.a, h.b, h.c, h.cow, h.cowSit]) k.begin();
+    const h = this.h, city = this.w.city, t = this.t; for (const k of this.moving) k.begin();
     for (const c of this.cows) {
       c.gy ??= city.surface(c.x, c.z, city.ground(c.x, c.z) + 1).y; const dx = car.x - c.x, dz = car.z - c.z, d = Math.hypot(dx, dz); c.fed ??= 0; c.look ??= 0; let want = Math.sin(t * .23 + c.tint * 40) * .5, nod = Math.sin(t * .9 + c.tint * 20) * .08 + (c.sit ? 0 : .22);
       if (d < 26) { want = Math.atan2(-dx, -dz) - c.yaw; want = Math.atan2(Math.sin(want), Math.cos(want)); want = Math.max(-1.25, Math.min(1.25, want)); nod = -.04; }
@@ -62,14 +67,19 @@ export class Dress {
     this.people.forEach((p, i) => {
       p.gy ??= city.surface(p.x, p.z, city.ground(p.x, p.z) + 1).y; p.hx ??= p.x; p.hz ??= p.z; const d = Math.hypot(car.x - p.x, car.z - p.z); let yaw = p.yaw, hop = 0;
       if (d < 4.6 && car.speed > 1.5) { const k = 5.5 * dt / (d || 1); const nx = p.x - (car.x - p.x) * k, nz = p.z - (car.z - p.z) * k; p.x = nx; p.z = nz; hop = Math.abs(Math.sin(t * 14)) * .16; yaw = Math.atan2(car.x - p.x, car.z - p.z); if (!p.shout) { p.shout = 1; on('person', p); } } else if (d > 14) { p.x += (p.hx - p.x) * dt * .6; p.z += (p.hz - p.z) * dt * .6; p.shout = 0; }
-      h['abc'[i % 3]].put(p.x, p.gy + hop, p.z, yaw + Math.sin(t * .5 + i) * .12, pick(CLOTH, p.tint), 0, 0, .93 + (i * 7 % 5) * .03);
+      h['abc'[i % 3]].put(p.x, p.gy + hop, p.z, yaw + Math.sin(t * .5 + i) * .12, pick(CLOTH, p.tint), 0, 0, .93 + (i * 7 % 5) * .03, undefined, undefined, [0, 0, 0, 0]);
     });
     for (const g of this.dogs) {
       g.gy ??= city.surface(g.x, g.z, city.ground(g.x, g.z) + 1).y; g.hx ??= g.x; g.hz ??= g.z; const dx = car.x - g.x, dz = car.z - g.z, d = Math.hypot(dx, dz); let run = 0;
       if (d < 16 && car.speed > 3 && !(g.tired > 0)) { g.chase = 5; if (!g.bark) { g.bark = 1; on('dog', g); } } if (g.chase > 0) { g.chase -= dt; if (g.chase <= 0) { g.tired = 12; g.bark = 0; } const v = 7.5, side = d < 3.2 ? -1 : d < 4.2 ? 0 : 1; g.x += dx / (d || 1) * v * dt * side; g.z += dz / (d || 1) * v * dt * side; g.yaw = Math.atan2(-dx, -dz); run = 1; g.gy = city.surface(g.x, g.z, g.gy + 1).y; g.woof = (g.woof || 0) - dt; if (g.woof < 0) { g.woof = .35 + Math.random() * .5; on('dog', g); } }
       else if (g.tired > 0) { g.tired -= dt; const hx = g.hx - g.x, hz = g.hz - g.z, l = Math.hypot(hx, hz); if (l > 1) { g.x += hx / l * 1.6 * dt; g.z += hz / l * 1.6 * dt; g.yaw = Math.atan2(-hx, -hz); run = .4; g.gy = city.surface(g.x, g.z, g.gy + 1).y; } } h.dog.put(g.x, g.gy + Math.abs(Math.sin(t * 13)) * .12 * run, g.z, g.yaw, pick(DOGS, g.tint), Math.sin(t * 13) * .16 * run);
     }
-    for (const k of [h.head, h.dog, h.a, h.b, h.c, h.cow, h.cowSit]) k.end();
+    for (const p of this.walkers) {
+      if (Math.abs(p.x - car.x) > 190 || Math.abs(p.z - car.z) > 190) continue; p.s += p.v * p.dir * dt; if (p.s > p.b) { p.s = p.b; p.dir = -1; } else if (p.s < p.a) { p.s = p.a; p.dir = 1; } p.dx ??= 0; p.dz ??= 0; const x = p.x + p.ux * p.s + p.dx, z = p.z + p.uz * p.s + p.dz, ex = x - car.x, ez = z - car.z, d = Math.hypot(ex, ez); let yaw = Math.atan2(-p.ux * p.dir, -p.uz * p.dir), run = 1;
+      if (d < 5.2 && car.speed > 1.2) { const k = Math.min(1, 6.5 * dt / (d || 1)); p.dx += ex * k; p.dz += ez * k; run = 2; yaw = Math.atan2(-ex, -ez); if (!p.shout) { p.shout = 1; on('person', p); } } else if (d > 11) { p.dx -= p.dx * dt * .7; p.dz -= p.dz * dt * .7; p.shout = 0; } if (p.gt === undefined || (p.gt -= dt) < 0) { p.gt = .3; p.gy = city.surface(x, z, (p.gy ?? city.ground(x, z)) + 1).y; }
+      p.ph = (p.ph || p.tint * 9) + dt * p.v * run * 5; const k = p.type < .3 ? 'c' : p.type < .55 ? 'a' : 'b'; h[k].put(x, p.gy + Math.abs(Math.cos(p.ph)) * .035, z, yaw, pick(CLOTH, p.tint), 0, 0, .92 + p.tint * .12, undefined, undefined, [k === 'c' ? .25 : Math.min(1, .75 * run), p.ph, 0, 0]);
+    }
+    for (const k of this.moving) k.end();
   }
   /** Solid things for the car to bump into, close by only. */
   bodies(x, z, out) {

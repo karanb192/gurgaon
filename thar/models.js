@@ -54,6 +54,8 @@ export function paintMaterial(uniforms, opts = {}) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float fx;varying float vFx;varying vec4 vSt;varying vec3 vL;varying float vUp;${st}`)
       .replace('#include <color_vertex>', `vColor=vec4(1.);vColor.rgb=color;vFx=fx;vSt=state;vL=position;vUp=normal.y;
         if(fx>.5&&fx<1.5)vColor.rgb*=${inst ? '\n#ifdef USE_INSTANCING_COLOR\ninstanceColor.rgb\n#else\nvec3(1.)\n#endif\n' : 'paint'};`);
+    if (opts.walk) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float sw=sin(state.y)*sign(position.x)*state.x;if(position.y<.88)transformed.z+=sw*(.88-position.y)*.62;else if(abs(position.x)>.2&&position.y<1.34)transformed.z-=sw*(1.34-position.y)*.5;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFx;varying vec4 vSt;varying vec3 vL;varying float vUp;uniform float uNight;\nfloat q3(vec3 p){return fract(sin(dot(floor(p),vec3(12.98,78.2,37.7)))*43758.5);}')
       .replace('#include <color_fragment>', `#include <color_fragment>
         int k=int(vFx+.5);float du=vSt.w*clamp(1.05-vL.y*.55+vUp*.25,.0,1.)*(k==4?.35:k==2||k==3?.3:1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.27,.17),du*(.75+.25*q3(vL*9.)));`)
@@ -62,7 +64,7 @@ export function paintMaterial(uniforms, opts = {}) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if(k==2)totalEmissiveRadiance+=vec3(1.,.93,.78)*vSt.y*(.6+uNight*3.);if(k==3)totalEmissiveRadiance+=vec3(1.,.05,.03)*(vSt.x*2.4+vSt.y*uNight*.9);if(k==5)totalEmissiveRadiance+=vec3(1.,.42,.03)*vSt.z*2.6;`);
   };
-  m.customProgramCacheKey = () => 'thar-paint' + inst; return m;
+  m.customProgramCacheKey = () => 'thar-paint' + inst + !!opts.walk; return m;
 }
 
 // ---- the hero
@@ -222,6 +224,7 @@ export function heap() { const s = new Shape(), W = 1.9, L = 4.2, N = 12, H = (a
 export function pothole() { const s = new Shape(), v = [], n = 14; for (const [r, c] of [[1, '#2b2825'], [.7, '#1c1916']]) { const g = new THREE.CircleGeometry(r, n), P = g.attributes.position; for (let i = 1; i < P.count; i++) { const k = .8 + .3 * Math.abs(Math.sin(i * 2.7)); P.setXY(i, P.getX(i) * k, P.getY(i) * k); } g.rotateX(-Math.PI / 2); g.translate(0, r === 1 ? .012 : .018, 0); s.add(g, c); } return s; }
 export function lampPost() { const s = new Shape(); s.cyl(0, .5, 0, .06, .1, 1, '#8c9192', PLAIN, null, 7); s.box(0, .995, -.13, .05, .008, .30, '#8c9192'); s.box(0, .99, -.26, .16, .012, .12, '#ffe9c0', HEAD); return s; }
 export function boardFrame() { const s = new Shape(); for (const x of [-2.6, 2.6]) s.box(x, 3.0, .25, .26, 6.4, .26, '#6d7274'); s.box(0, 7.0, .12, 9.2, 4.2, .16, '#4a4f51'); for (const y of [5.4, 7, 8.6]) s.box(0, y, .3, 9, .12, .12, '#5d6365'); s.box(0, 4.72, -.35, 9.2, .05, .7, '#5d6365'); return s; }
+export function pole() { const s = new Shape(); s.cyl(0, 3.6, 0, .09, .14, 7.2, '#8d8a80', PLAIN, null, 6); s.box(0, 6.7, 0, 1.3, .09, .09, '#5b5852'); s.box(0, 6.2, 0, .9, .08, .08, '#5b5852'); s.box(.22, 5.2, 0, .3, .5, .26, '#6d7476'); return s; }
 export function milestone() { const s = new Shape(); s.side([[-.14, 0], [-.14, .72], [.14, .72], [.14, 0]], .5, '#ece9df'); s.cyl(0, .72, 0, .25, .25, .28, '#f0b81a', PLAIN, [Math.PI / 2, 0, 0], 20); return s; }
 export function parkedBike() { // no rider, on its stand
   const s = new Shape(); s.wheel(0, -.62, .22, .09, '#a9adaf', 12); s.wheel(0, .56, .22, .10, '#a9adaf', 12); s.loft([{ z: -.62, p: [[.05, .42], [.10, .5], [.05, .62]] }, { z: -.46, p: [[.12, .30], [.21, .5], [.14, .92]] }, { z: -.40, p: [[.12, .28], [.19, .5], [.12, .92]] }], '#ffffff', PAINT, 50); s.box(0, .28, -.10, .30, .06, .62, '#2a2b2d'); s.loft([{ z: .14, p: [[.10, .28], [.16, .5], [.13, .70]] }, { z: .5, p: [[.14, .34], [.20, .55], [.14, .74]] }, { z: .84, p: [[.06, .5], [.10, .62], [.06, .72]] }], '#ffffff', PAINT, 60); s.soft(0, .77, .42, .25, .10, .72, .04, '#141414'); s.bar([-.30, .99, -.40], [.30, .99, -.40], .015, DARK); s.cyl(0, .88, -.50, .075, .075, .08, LAMP, HEAD, [Math.PI / 2, 0, 0], 12); s.box(0, .66, .86, .12, .07, .04, RED, TAIL); const out = new Shape(); return out.merge(s, 0, 0, 0, Math.PI / 2);

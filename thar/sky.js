@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.js';
 
 // hour, horizon, zenith, sun colour, sun power, sky fill, ground fill, fill power, night 0..1, haze near, haze far (share of view range)
 const K = [
-  [0, '#141722', '#04070f', '#8ea6d8', .42, '#3a4a72', '#1d1a18', .62, 1, .02, .95], [5.4, '#1d2130', '#070b18', '#8ea6d8', .42, '#3f4f78', '#1f1c1a', .62, 1, .02, .9], [6.5, '#c08e78', '#40587c', '#ff9a5a', .8, '#8a94ae', '#4a3d34', 1.0, .55, .0, .7], [7.4, '#e8bd8c', '#6d91b0', '#ffbd80', 2.3, '#b9c3cc', '#75624c', 1.2, .08, .0, .8], [9.5, '#dfcfb0', '#6f9dc4', '#ffe0b4', 3.5, '#cbdbe8', '#94805f', 1.45, 0, .03, 1], [13, '#d6cfba', '#5f94c4', '#fff0d4', 3.9, '#cfe0ee', '#a48f6c', 1.55, 0, .04, 1.05], [15.8, '#e2caa0', '#6c98bd', '#ffdba6', 3.6, '#cdd8e0', '#9c8562', 1.4, 0, .03, 1], [17.1, '#eeb877', '#6d8cab', '#ffb469', 3.2, '#bfc4cc', '#85694a', 1.2, .05, .01, .95], [17.9, '#e08a55', '#4c5f86', '#ff8445', 1.7, '#9a96a8', '#594539', .95, .42, .0, .85], [18.7, '#5c4350', '#1c2340', '#7f86b8', .5, '#5a6084', '#2c2624', .75, .9, .0, .85], [19.6, '#231f2a', '#080c1a', '#8ea6d8', .4, '#3f4c74', '#231f1c', .66, 1, .01, .9], [24, '#141722', '#04070f', '#8ea6d8', .42, '#3a4a72', '#1d1a18', .62, 1, .02, .95]];
+  [0, '#2b2628', '#070a15', '#9fb2e0', .75, '#56648c', '#4a4038', 1.7, 1, .02, .95], [5.4, '#2c2a31', '#0a0e1c', '#9fb2e0', .72, '#56648c', '#4a4038', 1.65, 1, .02, .9], [6.5, '#c08e78', '#40587c', '#ff9a5a', .8, '#8a94ae', '#4a3d34', 1.0, .55, .0, .7], [7.4, '#e8bd8c', '#6d91b0', '#ffbd80', 2.3, '#b9c3cc', '#75624c', 1.2, .08, .0, .8], [9.5, '#dfcfb0', '#6f9dc4', '#ffe0b4', 3.5, '#cbdbe8', '#94805f', 1.45, 0, .03, 1], [13, '#d6cfba', '#5f94c4', '#fff0d4', 3.9, '#cfe0ee', '#a48f6c', 1.55, 0, .04, 1.05], [15.8, '#e2caa0', '#6c98bd', '#ffdba6', 3.6, '#cdd8e0', '#9c8562', 1.4, 0, .03, 1], [17.1, '#eeb877', '#6d8cab', '#ffb469', 3.2, '#bfc4cc', '#85694a', 1.2, .05, .01, .95], [17.9, '#e08a55', '#4c5f86', '#ff8445', 1.7, '#9a96a8', '#594539', .95, .42, .0, .85], [18.7, '#5c4350', '#1c2340', '#8f96c4', .7, '#666c90', '#4a4038', 1.5, .9, .0, .85], [19.6, '#35292a', '#0a0e1c', '#9fb2e0', .7, '#58658c', '#4a4038', 1.65, 1, .01, .9], [24, '#2b2628', '#070a15', '#9fb2e0', .75, '#56648c', '#4a4038', 1.7, 1, .02, .95]];
 const A = new THREE.Color(), B = new THREE.Color();
 
 export class Sky {
@@ -20,7 +20,7 @@ export class Sky {
           c+=sunC*(pow(s,6.)*.16+pow(s,60.)*.22)*(1.-night)*smoothstep(-.12,.05,dir.y);
           vec2 q=v.xz/(y+.18);float w=n(q*1.3+t*.003)*.6+n(q*3.1+7.)*.3+n(q*8.)*.12;w=smoothstep(.52,.95,w)*smoothstep(.04,.3,y);c=mix(c,mix(lo*1.05,sunC,.25)*(1.-night*.75)+.02,w*.42);
           float disc=smoothstep(.99962,.99978,s);c+=sunC*disc*(night>.7?1.4:3.2)*smoothstep(-.03,.03,v.y);
-          if(night>.3){vec2 g=v.xz/(1.+v.y)*190.;vec2 id=floor(g);float r=h(id);float st=step(.985,r)*smoothstep(.5,.1,length(fract(g)-.5));c+=vec3(.75,.82,1.)*st*(night-.3)*smoothstep(.12,.5,v.y)*(.4+.6*h(id+3.))*.8;}
+          if(night>.3){vec2 g=v.xz/(1.+v.y)*330.;vec2 id=floor(g);float r=h(id);float st=step(.992,r)*smoothstep(.5,.1,length(fract(g)-.5));c+=vec3(.75,.82,1.)*st*(night-.3)*smoothstep(.12,.5,v.y)*(.4+.6*h(id+3.))*.8;}
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
