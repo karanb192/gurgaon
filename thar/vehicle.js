@@ -95,6 +95,7 @@ export class Vehicle {
     if (over > .95 && s.kind === 'bridge' && this.y - s.y < 2.2) this._deck = { x: this.x, z: this.z, y: s.y };
     else if (this._deck && s.y < this.y - 1.05 && this.y < this._deck.y + 1.3 && Math.hypot(this._deck.x - this.x, this._deck.z - this.z) < 5) { const D = this._deck, dx = D.x - this.x, dz = D.z - this.z, d = Math.hypot(dx, dz) || 1; this.x = D.x; this.z = D.z; this._bounce(0, dx / d, dz / d, .15, 'concrete'); }
     else if (this._deck && s.kind !== 'bridge' && this.y < s.y + 1.05) this._deck = null;
+    const v2 = this.speed; if (this._rail > 0) this._rail -= dt;
     // buildings, trees, poles, pillars
     for (const lf of [1.12, 0, -1.12]) {
       const px = this.x + f.x * lf, pz = this.z + f.z * lf, h = c.collide(px, pz, S.halfW - .07, this.y + .4);
@@ -102,6 +103,7 @@ export class Vehicle {
       for (const o of W.near.solids) {
         if (o.gone) continue; const dx = this.x + f.x * lf - o.x, dz = this.z + f.z * lf - o.z, R = S.halfW + o.r, d2 = dx * dx + dz * dz; if (d2 > R * R || this.y > o.y1 || this.y + 1.9 < o.y0) continue;
         const d = Math.sqrt(d2) || .01, nx = dx / d, nz = dz / d, vn = this.pointV(lf, nx, nz);
+        if (o.kind === 'rail') { if (!(this._rail > 0) && v2 > 3) { this._rail = .7; this.events.push({ type: 'smash', what: 'rail', obj: { x: o.x, z: o.z }, power: v2, vx: this.vx, vz: this.vz }); this.vx *= .88; this.vz *= .88; } continue; }
         if (o.kind === 'barricade' || o.kind === 'cart' || (o.kind === 'lamp' && vn < -13)) { o.gone = true; if (o.ref) o.ref.gone = true; const loss = o.kind === 'barricade' ? .96 : .86; this.events.push({ type: 'smash', what: o.kind, obj: o, power: -vn, vx: this.vx, vz: this.vz }); this.vx *= loss; this.vz *= loss; continue; }
         this.x += nx * (R - d); this.z += nz * (R - d); this._bounce(lf, nx, nz, .1, o.kind);
       }
@@ -143,12 +145,13 @@ export class Vehicle {
   /** One key out of any mess: the nearest road, on the left, pointing the way it runs. */
   recover(max = 700) {
     const c = this.world.city, f = this.fwd(); let best = null;
-    for (const rad of [40, 120, 300, max]) { best = c.nearestRoad(this.x, this.z, rad, r => r.rank < 8 && r.width >= 5 && r.length > 25) || c.nearestRoad(this.x, this.z, rad); if (best) break; }
+    const L = this._last, again = L && Math.hypot(L.x - this.x, L.z - this.z) < 5; if (again) best = c.nearestRoad(this.x, this.z, 500, r => r.rank < 6 && r.width >= 6 && r.length > 60); // pressed twice in one spot: go to a proper road
+    if (!best) for (const rad of [40, 120, 300, max]) { best = c.nearestRoad(this.x, this.z, rad, r => r.rank < 8 && r.width >= 5 && r.length > 25) || c.nearestRoad(this.x, this.z, rad); if (best) break; }
     if (!best) { const p = this.safe; this.place(p.x, p.z, p.yaw, p.y + .3); return; }
     const { road: r } = best; let dir = best.dx * f.x + best.dz * f.z >= 0 ? 1 : -1; if (r.oneway) dir = 1;
     const off = laneLeft(r), spots = []; for (const step of [0, 6, -6, 12, -12, 20, -20, 30, -30]) spots.push(step);
-    let pick = null; for (const s of spots) { const q = along(r, best.i, best.t, s), x = q.x + -q.dz * off * dir, z = q.z + q.dx * off * dir, y = c.roadY(r, q.i, q.t, x, z); const ok = !c.collide(x, z, 1.4, y + .3) && !(this.bodies && this.bodies(x, z).some(b => Math.hypot(b.x - x, b.z - z) < 4.5)); if (ok || !pick) { pick = { x, z, y, yaw: Math.atan2(-q.dx * dir, -q.dz * dir) }; if (ok) break; } }
-    this.place(pick.x, pick.z, pick.yaw, pick.y + .2);
+    let pick = null; for (const s of spots) { const q = along(r, best.i, best.t, s), x = q.x + -q.dz * off * dir, z = q.z + q.dx * off * dir, y = c.roadY(r, q.i, q.t, x, z); const free = d => !c.collide(x + q.dx * d, z + q.dz * d, .95, y + .3), ok = !c.collide(x, z, 1.25, y + .3) && (free(4 * dir) && free(7 * dir) || free(-4 * dir) && free(-7 * dir)) && !(this.bodies && this.bodies(x, z).some(b => Math.hypot(b.x - x, b.z - z) < 4.5)); if (ok || !pick) { pick = { x, z, y, yaw: Math.atan2(-q.dx * dir, -q.dz * dir) }; if (ok) break; } }
+    this.place(pick.x, pick.z, pick.yaw, pick.y + .2); this._last = { x: this.x, z: this.z };
   }
 }
 const laneLeft = r => r.oneway ? 0 : -r.width / 4;

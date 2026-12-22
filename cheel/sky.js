@@ -48,7 +48,7 @@ export class Sky {
           vec3 hz=hazeCol(v),c=mix(uZen,hz,exp(-u*(3.4+clamp(cameraPosition.y*.0022,0.,2.6))));
           vec2 q=v.xz/(u+.16);float ci=smoothstep(.50,.86,n1(q*vec2(1.1,2.6)+uT*.004)*.62+n1(q*vec2(4.,9.)+3.)*.26+n1(q*21.)*.12);c=mix(c,mix(hz,vec3(1.),.45*(1.-uNt)),ci*.34*smoothstep(.06,.4,u));
           float up=smoothstep(-.06,.03,uHzSun.y);
-          c+=uHzGlow*(pow(s,220.)*.38+pow(s,18.)*.10)*up*(1.-uNt*.8);c=mix(c,vec3(1.,.97,.88),smoothstep(.99955,.99972,s)*up*(1.-.7*smoothstep(.1,.0,uHzSun.y))*.96);
+          c+=uHzGlow*(pow(s,220.)*.38+pow(s,18.)*.10)*up*(1.-uNt*.8);c=mix(c,mix(vec3(1.,.58,.30),vec3(1.,.97,.88),smoothstep(.02,.22,uHzSun.y)),smoothstep(.99955,.99972,s)*up*.94);
           vec3 g=floor(v*190.);float st=step(.9965,h2(g))*uNt*smoothstep(.1,.5,u);c+=st*.5*(.5+.5*sin(uT*2.+h2(g+3.)*60.));
           c+=(h2(vec3(gl_FragCoord.xy,uT))-.5)/200.;gl_FragColor=vec4(c,1.);}` }));
     this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
@@ -61,7 +61,7 @@ export class Sky {
     const mat = new THREE.MeshStandardMaterial({ map, roughness: 1, color: '#eeeeee' });
     const patch = (x0, x1, z0, z1) => { const nx = Math.ceil((x1 - x0) / 170), nz = Math.ceil((z1 - z0) / 170), P = [], U = [], I = []; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz, out = Math.max(Math.abs(x), Math.abs(z)) - H; P.push(x, c.ground(fold(x), fold(z)) - (out < 1 ? 3 : 1.2), z); U.push((x + H) / (2 * H), (z + H) / (2 * H)); if (i < nx && j < nz) { const k = j * (nx + 1) + i; I.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2); } } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); G.setIndex(I); G.computeVertexNormals(); g.add(new THREE.Mesh(G, mat)); };
     const E = H - 26, F = H + R; patch(-F, F, -F, -E); patch(-F, F, E, F); patch(-F, -E, -E, E); patch(E, F, -E, E);
-    const B = c.b, deep = this.q.outer, cells = new Map(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), tint = ['#cdbda2', '#dcd6c8', '#b89a78', '#a06a50', '#c8b896', '#b4b1a8', '#d6b492', '#e0dccf'].map(x => new THREE.Color(x));
+    const B = c.b, deep = this.q.outer, cells = new Map(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), tint = ['#cdbda2', '#dcd6c8', '#b89a78', '#b08a70', '#c8b896', '#b4b1a8', '#d6b492', '#e0dccf'].map(x => new THREE.Color(x));
     const push = (x, z, id, o) => { const k = (x > H ? 'E' : x < -H ? 'W' : 'M') + (z > H ? 'S' : z < -H ? 'N' : 'M') + Math.floor((Math.abs(z) > H ? x : z) / 1600); let l = cells.get(k); if (!l) cells.set(k, l = []); l.push([x, z, id, o]); };
     for (let i = 0; i < B.n; i++) {
       const s = B.start[i], x = B.xz[s * 2], z = B.xz[s * 2 + 1], ex = H - Math.abs(x) < deep, ez = H - Math.abs(z) < deep; if (!ex && !ez) continue; if (B.h[i] < 22 && hash(i + .5) > this.q.outerKeep) continue;
@@ -111,6 +111,7 @@ export class Sky {
   }
   update(cam, focus, alt, t) {
     this.ut.value = t; this.dome.position.copy(cam.position);
+    this.thick = 1 + 2.1 * smooth(3900, 5500, Math.max(Math.abs(cam.position.x), Math.abs(cam.position.z))); HZ.uHz.value.x = this.base * this.thick * this.q.haze; // the dust closes in out of town, before the made-up land beyond the map can be studied
     const S = this.sun, half = 150 + Math.min(620, alt * 1.5); S.target.position.copy(focus); S.position.copy(focus).addScaledVector(this.dir, 1500);
     if (S.castShadow) { const c = S.shadow.camera, q = Math.ceil(half / 60) * 60; if (c.right !== q) { c.left = c.bottom = -q; c.right = c.top = q; c.updateProjectionMatrix(); }
       const step = q * 2 / this.q.shadow * 8, f = this._f ||= new THREE.Vector3(); f.set(Math.round(focus.x / step) * step, Math.round(focus.y / step) * step, Math.round(focus.z / step) * step); S.target.position.copy(f); S.position.copy(f).addScaledVector(this.dir, 1500); S.target.updateMatrixWorld(); }

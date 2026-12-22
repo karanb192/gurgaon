@@ -149,6 +149,7 @@ export class World {
       if (own && r.rank <= 4 && !r.tunnel && r.off[i] > -.3) every(r.rank < 2 ? 38 : 34, 17, (t, k) => { const side = r.oneway ? 1 : (k & 1 ? 1 : -1), p = at(t, side * (w + (r.off[i] > .5 ? -.1 : .7))), o = r.off[i] + (r.off[i + 1] - r.off[i]) * t; if (this._onRoad(p.x, p.z, r, .2)) return; const y = o > .3 ? city.roadY(r, i, t, p.x, p.z) : city.ground(p.x, p.z); c.lamps.push({ x: p.x, y, z: p.z, yaw: Math.atan2(nx * -side, nz * -side), h: r.rank < 2 ? 10.5 : 8.2 }); if (o < .5) solid({ kind: 'lamp', x: p.x, z: p.z, r: .16, y0: y - 1, y1: y + 8 }); });
       if (!own && r.rank <= 6 && flat && !r.tunnel) { const step = r.rank < 5 ? 32 : 40; every(step, step / 2, t => { const p = at(t, -(w + .75)); if (this._onRoad(p.x, p.z, r, .1)) return; const y = city.ground(p.x, p.z); solid({ kind: 'lamp', x: p.x, z: p.z, r: .12, y0: y - 1, y1: y + 8 }); }); }
       if (r.tunnel) every(11, 5, t => { for (const q of w > 4 ? [-w * .5, w * .5] : [0]) { const p = at(t, q), y = city.ground(p.x, p.z) - .68; if (city.roadY(r, i, t, p.x, p.z) < y - 3.4) c.tubes.push({ x: p.x, y, z: p.z, yaw }); } });
+      if (!own && r.rank < 5 && !r.tunnel && city._median && Math.max(Math.abs(r.off[i]), Math.abs(r.off[i + 1])) <= .25) this._dividers(c, r, i, L, w, at, solid);
       if (!flat || r.tunnel) continue;
       const nearEnd = Math.min(s0, r.length - s1);
       // speed breakers
@@ -190,6 +191,13 @@ export class World {
     }
     for (const b of c.barricades) solid({ kind: 'barricade', x: b.x, z: b.z, r: b.r, y0: city.ground(b.x, b.z) - 1, y1: city.ground(b.x, b.z) + 1.4, ref: b });
     this._piers(c, id); return c;
+  }
+  /** The engine draws a concrete divider on the highway, fences on other medians and a crash rail on the highway's edge. Make them felt:
+   *  concrete stops you, the rest gives way with a bang. Same rules for where they stand as in lib/city.js. */
+  _dividers(c, r, i, L, w, at, solid) {
+    const city = this.city; r.len ||= r.cum; const med = city._median(r), g = Math.min(med[i], med[i + 1]), mate = r.mate[i], fence = hash(r.name.length * 7 + r.rank) > .45, put = (p, kind) => { const y = city.ground(p.x, p.z); solid({ kind, x: p.x, z: p.z, r: kind === 'divider' ? .3 : .15, y0: y - 1, y1: y + 1.1 }); };
+    if (g > .5 && r.id < mate && (r.rank === 0 || fence)) { const n = Math.ceil(L / (r.rank ? 1.6 : 1)); for (let k = 0; k < n; k++) { const t = (k + .5) / n, p = at(t, w + (med[i] + (med[i + 1] - med[i]) * t) / 2); if (city._onRoad(p.x, p.z, r.id, mate, .2) || city.isCut(p.x, p.z)) continue; put(p, r.rank ? 'rail' : 'divider'); } }
+    if (r.rank === 0) { const n = Math.ceil(L / 1.6); for (let k = 0; k < n; k++) { const t = (k + .5) / n, m = at(t, -(w + 1)); if (city._onRoad(m.x, m.z, r.id) || city.isCut(m.x, m.z)) continue; put(at(t, -(w + .4)), 'rail'); } }
   }
   /** 0..1: how much this spot is an old bazaar or an urban village, with everything on the street. */
   bazaar(x, z) { let b = 0; for (const [cx, cz, r] of OLD) b = Math.max(b, 1 - Math.hypot(x - cx, z - cz) / r); return Math.max(0, Math.min(1, b * 2)); }

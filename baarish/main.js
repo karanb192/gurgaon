@@ -29,7 +29,7 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.setAnim
 
 const [city, grid] = await Promise.all([loadCity(undefined, p => bar(p * .6)), loadGrid()]);
 try { const L = await import('../lib/landmarks.js'); L.addLandmarks(city); } catch (e) { console.info('No landmarks:', e.message); }
-scene.add(city.build({ palette: MONSOON, range: q.range, treeRange: phone ? 600 : 1800, nearTrees: phone ? 60 : 260, treeColors: ['#4c6b2b', '#56682f', '#436426'], shadows: false }));
+scene.add(city.build({ palette: MONSOON, range: q.range, treeRange: phone ? 600 : 1800, nearTrees: phone ? 60 : 260, treeColors: ['#6c8742', '#77874c', '#5f7d39'], shadows: false }));
 const sky = new Sky(scene, city, q), sim = new FloodSim(r, city, grid, SITES.map(s => ({ ...s }))), works = new Works(scene, city, sim, grid.drains), water = new Water(scene, r, city, sim, q), streaks = new Streaks(scene, phone ? 1800 : 6500), rig = new Rig(cam, city, canvas), traffic = new Traffic(scene, city, sim, q), commute = new Commute(city, sim), sound = new Sound();
 for (const [i, s] of sim.sites.entries()) { // stand back along the underpass, so a visit looks into it
   s.y = city.ground(s.lx, s.lz); let xx = 0, xz = 0, zz = 0; for (const k of sim.siteCells[i]) { const x = cellMid(k % N) - s.lx, z = cellMid(k / N | 0) - s.lz; if (Math.hypot(x, z) > 130) continue; xx += x * x; xz += x * z; zz += z * z; } const a = .5 * Math.atan2(2 * xz, xx - zz); s.yaw = Math.atan2(Math.cos(a), Math.sin(a)) + .32; s.vx = s.lx; s.vz = s.lz;
@@ -110,10 +110,11 @@ rig.onTap = (x, y) => place(x, y); rig.onHover = aim; rig.onMove = () => { tourT
 /** The spot and direction from which most open water in this underpass can be seen, past buildings and trench walls. */
 function vista(i) {
   const s = sim.sites[i]; if (s.view) return s.view; const open = []; for (const k of sim.siteCells[i]) { const x = cellMid(k % N), z = cellMid(k / N | 0), g = city.ground(x, z), u = city.surface(x, z, g + 1.5); if (u.kind === 'under') open.push({ x, z, k, y: sim.bed[k * 4] + 1.2, dip: g - sim.bed[k * 4] }); }
+  const rail = (city.metroLines || []).flatMap(m => m.pts || []).filter(p => Math.hypot(p.x - s.lx, p.z - s.lz) < 700), under = (x, y, z) => rail.some(p => Math.abs(p.x - x) < 9 && Math.abs(p.z - z) < 9 && Math.abs(p.y - y) < 4);
   let best = { n: -1 }; const aims = open.filter(c => c.dip > 2.2).filter((_, j, l) => j % Math.max(1, l.length / 7 | 0) === 0), pitch = .27, d = phone ? 120 : 95;
-  for (const t of aims) for (let a = 0; a < 16; a++) {
-    const yaw = a * Math.PI / 8 + .1, g = city.ground(t.x, t.z), cx = t.x + Math.sin(yaw) * Math.cos(pitch) * d, cz = t.z + Math.cos(yaw) * Math.cos(pitch) * d, cy = g + Math.sin(pitch) * d; if (city.buildingAt(cx, cz) >= 0) continue; let n = 0;
-    for (const c of open) { const dx = c.x - cx, dz = c.z - cz, L = Math.hypot(dx, dz), f = -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) / L; if (f < .82 || L > 190) continue; let ok = 1; for (let q = 1; q < 14; q++) { const w = q / 14, x = cx + dx * w, z = cz + dz * w, y = cy + (c.y - cy) * w, gr = city.ground(x, z); if (y < gr && !sim.trench[(Math.floor((z + 6100) / 12200 * N)) * N + Math.floor((x + 6100) / 12200 * N)]) { ok = 0; break; } if (y < gr + 45) { const b = city.buildingAt(x, z); if (b >= 0 && city.top(b) > y) { ok = 0; break; } } } n += ok * Math.min(1, 80 / L) * Math.min(1, c.dip / 3); }
+  for (const t of aims) for (let a = 0, n = city.nearestRoad(t.x, t.z, 16, r => Math.min(...r.off) < -2), axis = n ? Math.atan2(n.dx, n.dz) : s.yaw; a < 12; a++) { // along the underpass, never across it
+    const yaw = axis + (a >= 6 ? Math.PI : 0) + (a % 6 - 2.5) * .2, g = city.ground(t.x, t.z), cx = t.x + Math.sin(yaw) * Math.cos(pitch) * d, cz = t.z + Math.cos(yaw) * Math.cos(pitch) * d, cy = g + Math.sin(pitch) * d; if (city.buildingAt(cx, cz) >= 0 || city.collide(cx, cz, 18, cy)) continue; let n = 0;
+    for (const c of open) { const dx = c.x - cx, dz = c.z - cz, L = Math.hypot(dx, dz), f = -(dx * Math.sin(yaw) + dz * Math.cos(yaw)) / L; if (f < .82 || L > 190) continue; let ok = 1; for (let q = 1; q < 14; q++) { const w = q / 14, x = cx + dx * w, z = cz + dz * w, y = cy + (c.y - cy) * w, gr = city.ground(x, z); if (y < gr && !sim.trench[(Math.floor((z + 6100) / 12200 * N)) * N + Math.floor((x + 6100) / 12200 * N)]) { ok = 0; break; } if (under(x, y, z)) { ok = 0; break; } if (y < gr + 45) { const b = city.buildingAt(x, z); if (b >= 0 && city.top(b) > y) { ok = 0; break; } } } n += ok * Math.min(1, 80 / L) * Math.min(1, c.dip / 3); }
     if (n > best.n) best = { n, x: t.x, z: t.z, d, yaw, pitch };
   }
   return s.view = best.n > 0 ? best : { x: s.lx, z: s.lz, d: 170, yaw: s.yaw, pitch: .4 };
