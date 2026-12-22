@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.js';
 import { loadCity } from '../lib/city.js';
-import { World } from './world.js';
+import { World, laneOffset } from './world.js';
 import { Vehicle } from './vehicle.js';
 import { Autopilot } from './autopilot.js';
 import { trafficModels, paintMaterial, PAINTS } from './models.js';
@@ -53,8 +53,16 @@ export async function boot() {
   if (inside) { car.place(shared.x, shared.z, shared.yaw ?? 0); if (shared.yaw === undefined) car.recover(); } else { car.place(first.x, first.z, Math.atan2(-first.dx, -first.dz), first.y + .3); car.recover(); }
   const h0 = Number(store.get('hour')); sky.set(num(h0) && h0 > 0 ? h0 : 16.7); stage(.6, 'Laying speed breakers'); await city.warm(car.x, car.z, low ? 700 : 1400, p => stage(.6 + p * .38)); dress.warm(car.x, car.z); traffic.update(.016, car, [], null, true); pilot = new Autopilot(world, car); pilot.gain = .8; if (!pilot.startHere()) pilot = null; game.quiet = true;
 
+  // The title screen drives itself, so without this the player could be handed the car halfway through a lane change.
+  function lineUp() {
+    if (inside) return; const r = first.road; let p = city.nearestRoad(car.x, car.z, 400, q => q === r);
+    const straight = q => { let d = 0; for (let i = q.i + 1; i < r.n && d < 160; i++) { const x = r.pts[i * 2] - q.x, z = r.pts[i * 2 + 1] - q.z; if (Math.abs(x * q.dz - z * q.dx) > 1.5) break; d = x * q.dx + z * q.dz; } return d >= 160; };
+    if (!p || Math.abs(p.y - car.y) > 2 || !straight(p)) p = first;
+    const off = laneOffset(r, 1), x = p.x - p.dz * off, z = p.z + p.dx * off, v = 9; car.place(x, z, Math.atan2(-p.dx, -p.dz), p.y + .1); car.vx = p.dx * v; car.vz = p.dz * v; car.events.length = 0;
+    for (const t of traffic.list) { const ax = t.x - x, az = t.z - z, f = ax * p.dx + az * p.dz; if (f > -9 && f < 60 && Math.abs(ax * p.dz - az * p.dx) < 2.6) t.end = true; }
+  }
   function begin() {
-    if (mode === 'drive') return; mode = 'drive'; game.quiet = false; pilot = null; $('start').hidden = true; $('hud').hidden = false; $('touch').hidden = !touchy; document.body.classList.add('drive'); camera.clearViewOffset(); cam.fresh = true; car.input.throttle = car.input.brake = car.input.steer = 0; snd.start(); snd.horn(true); setTimeout(() => snd.horn(false), 170);
+    if (mode === 'drive') return; lineUp(); mode = 'drive'; game.quiet = false; pilot = null; $('start').hidden = true; $('hud').hidden = false; $('touch').hidden = !touchy; document.body.classList.add('drive'); camera.clearViewOffset(); cam.fresh = true; car.input.throttle = car.input.brake = car.input.steer = 0; snd.start(); snd.horn(true); setTimeout(() => snd.horn(false), 170);
     ui.hint(touchy ? ['Left thumb steers. Right thumb goes.'] : ['#W', '#A', '#S', '#D', ' drive   ', '#Space', ' slide   ', '#H', ' horn'], 7000); setTimeout(() => mode === 'drive' && !touchy && ui.hint(['#M', ' to find your own lane   ', '#R', ' if you get stuck'], 7000), 9000); setTimeout(() => mode === 'drive' && !game.ride && ui.hint(['Yellow dots are people who want a lift. Stop beside one.'], 6500), 24000); welcome();
   }
   /** The first twenty seconds: a cow in the lane ahead and somebody coming the wrong way. */
