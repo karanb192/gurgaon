@@ -12,7 +12,7 @@ Three browser games on the real map of Gurgaon, India. You do not install anythi
 
 All three games work with a keyboard, a mouse or a touch screen. They need a browser with WebGL 2.
 
-The address will be [gurgaon.aidojo.si](https://gurgaon.aidojo.si/).
+Play at [gurgaon.aidojo.si](https://gurgaon.aidojo.si/).
 
 ## Run it on your computer
 
@@ -38,7 +38,14 @@ To host the site, copy the folder to any static web host. All paths are relative
 ## Credits
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License, and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/)
+- Land height: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen. SRTM and GMTED2010 terrain data courtesy of the U.S. Geological Survey. ETOPO1 by the U.S. National Oceanic and Atmospheric Administration.
 - 3D engine: [three.js](https://threejs.org/), under the licence in `vendor/three.LICENSE`
 - Typefaces: Overpass, Mukta, Khand and Yatra One, under the licences beside each font
+
+## Licence
+
+- Code: [MIT](LICENSE)
+- Map files in `city/`, and `baarish/grid.png`, `baarish/works.png` and `baarish/drains.json`: made from OpenStreetMap and Overture Maps data, under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/)
+- three.js and the typefaces keep their own licences
 
 This is a fan-made project. It has no link with any car maker, builder or government body.
