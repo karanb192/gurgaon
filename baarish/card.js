@@ -4,7 +4,7 @@ import { FULL, SHUT, SLOW } from './ui.js';
 
 const wrap = (g, t, w) => { const o = []; let l = ''; for (const x of t.split(' ')) { if (g.measureText(l + ' ' + x).width > w && l) { o.push(l); l = x; } else l = l ? l + ' ' + x : x; } o.push(l); return o; };
 export const squares = R => R.sites.map(s => !s.shut ? '🟩' : s.shut < 45 ? '🟨' : '🟦').join('');
-export const place = () => (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '');
+export const place = () => (/^(localhost|127\.|\[)/.test(location.host) ? 'gurgaon.aidojo.si/baarish' : location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, '');
 export const text = (R, drive) => `Baarish, ${R.storm.label ? R.storm.label + ': ' : ''}${R.storm.name}\n${squares(R)}\n${R.open} of 9 chowks open. ₹${R.cost} crore spent.${drive ? '\n' + drive : ''}\n${location.protocol}//${place()}/`;
 
 export async function card(photo, R, drive) {

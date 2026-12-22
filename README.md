@@ -12,6 +12,8 @@ Three browser games on the real map of Gurgaon, India. You do not install anythi
 
 All three games work with a keyboard, a mouse or a touch screen. They need a browser with WebGL 2.
 
+The address will be [gurgaon.aidojo.si](https://gurgaon.aidojo.si/).
+
 ## Run it on your computer
 
 The site is plain static files, so there is no build step.
