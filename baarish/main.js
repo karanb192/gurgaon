@@ -153,8 +153,8 @@ function draw(dt) {
   const min = sim.steps / 60, plann = G.state === 'plan', w = plann || G.state === 'result' && min >= G.storm.mins && !G.hour ? DRY : rain, local = rainMM(w, cam.position.x, cam.position.z), wet = plann ? .35 : Math.min(1, min / 12);
   G.gloom = plann ? .25 : G.state === 'title' ? .9 : Math.min(1, min / 14); sky.set(G.hour ?? (plann ? 12.5 : G.storm.start + (G.state === 'cloud' ? Math.min(2.5, min / 60) : min / 60)), G.gloom); city.uniforms.uNight.value = sky.night * .8; city.uniforms.uWet.value = wet; if (city.uniforms.uTime) city.uniforms.uTime.value += dt;
   const k = 1 - .38 * wet; for (const [m, c] of soaked) m.color.copy(c).multiplyScalar(k); const h = cam.position.y - rig.gy; r.toneMappingExposure = 1 + .35 * Math.min(1, Math.max(0, (h - 300) / 2500));
-  sky.update(dt, cam, w, still); const px = 2 * Math.tan(cam.fov * Math.PI / 360) / innerHeight; streaks.u.uPx.value = px / q.pr; streaks.update(dt, local, sky); works.update(px);
-  water.u.uMap.value += (Math.max(mapOn, .55 * Math.min(1, Math.max(0, (h - 1100) / 3000))) - water.u.uMap.value) * Math.min(1, dt * 6);
+  sky.gloom = G.gloom; sky.update(dt, cam, w, still); const px = 2 * Math.tan(cam.fov * Math.PI / 360) / innerHeight; streaks.u.uPx.value = px / q.pr; streaks.update(dt, local, sky); works.update(px);
+  water.u.uMap.value += (Math.max(mapOn, .62 * Math.min(1, Math.max(0, (h - 130) / 1150))) - water.u.uMap.value) * Math.min(1, dt * 6);
   traffic.update(G.speed || G.state === 'result' ? dt : 0, cam, rig.now, Math.max(sky.night, wet * .5), AIR.uMisc.value.y);
   city.update(cam); water.update(cam, sky, local);
   water.mirror(cam, sim.levelNear(rig.now.x, rig.now.z), [streaks.mesh, works.lines, works.ghost]);
@@ -164,7 +164,7 @@ function draw(dt) {
 let last = performance.now(), slow = 16, poll = 0, busy = false;
 function frame(now) {
   if (busy) { last = now; return; }
-  const raw = now - last, dt = Math.min(.1, raw / 1000); last = now; slow += (Math.min(raw, 200) - slow) * .05; if (slow > 30) cap = Math.max(2, cap * .985); else if (slow < 20) cap = Math.min(phone ? 6 : 16, cap + .02);
+  const raw = now - last, dt = Math.min(.1, raw / 1000); last = now; slow += (Math.min(raw, 200) - slow) * .05; if (slow > 30) cap = Math.max(G.state === 'watch' ? 9 : G.state === 'title' ? 2 : 4, cap * .985); else if (slow < 20) cap = Math.min(phone ? 6 : 16, cap + .02);
   rig.update(dt); const st = G.state, over = G.storm.mins * 60;
   if (st !== 'plan' && st !== 'result') {
     acc += (st === 'title' ? sim.steps < 1500 ? 6 : .5 : G.speed) * (st === 'watch' ? 105 : 85) * dt; let n = Math.min(Math.floor(cap), Math.floor(acc)); acc = Math.min(acc - n, 20); n = Math.min(n, over - sim.steps);

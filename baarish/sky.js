@@ -83,7 +83,7 @@ export class Sky {
   }
   update(dt, cam, rain, still) {
     const M = AIR.uMisc.value; M.y += dt; M.x = rain.steady; AIR.uCl.value.fill(0); rain.clouds.forEach((c, i) => AIR.uCl.value.set([c.x, c.z, c.r, c.mm], i * 4)); AIR.uAir.value.z = 15;
-    AIR.uAir.value.w = .95 - (rain.steady ? .68 : .5) * Math.min(1, Math.max(0, (cam.position.y - 120) / 1300)); AIR.uAir.value.x = 1 / 6500; AIR.uAir.value.y = 1 / 900;
+    AIR.uAir.value.w = .9 - (rain.steady ? .76 : .45) * Math.min(1, Math.max(0, (cam.position.y - 60) / 640)); AIR.uAir.value.x = 1 / 6500; AIR.uAir.value.y = 1 / 900;
     this.boltT = (this.boltT ?? 9) + dt; const b = this.boltT; this.bolt = Math.max(0, this.bolt - dt * 2.4); const f = this.bolt * (b < .06 || (b > .11 && b < .3) || b > .34 ? 1 : .25) * (still ? .25 : 1);
     M.z = f * .75; this.flash.intensity = f * 3.2; this.boltMesh.visible = b < .3 && f > .1; this.boltMesh.material.opacity = Math.min(1, f * 1.4);
     const hot = rain.clouds.filter(c => c.mm > 55); if (hot.length && (this.next -= dt) < 0) { this.next = 5 + Math.random() * 11; const c = hot[Math.random() * hot.length | 0], a = Math.random() * 6.3, d = c.r * Math.random() * .8, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; this.strike(x, z, .7 + Math.random() * .3); this.onThunder(Math.hypot(x - cam.position.x, cam.position.y - 300, z - cam.position.z)); }

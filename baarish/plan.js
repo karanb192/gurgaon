@@ -47,7 +47,7 @@ export function design(sim, type, pts, existing = []) {
   let lo = 1e9, hi = -1e9, n = 0, built = 0, tr = 0, wet = 0, road = 0; disc(a, T.r, k => { lo = Math.min(lo, G[k]); hi = Math.max(hi, G[k]); n++; built += 1 - sim.bed0[k * 4 + 1]; tr += sim.trench[k]; road += sim.flag[k * 4 + 1] / 255; });
   if (type === 'johad') {
     if (tr) return no('There is an underpass here.');
-    if (built / n > .07) return no('Somebody lives here. A johad needs open land.'); if (road / n > .05) return no('There is a main road here.'); if (hi - lo > 18) return no('Too steep for a pond.');
+    if (built / n > .025) return no('Somebody lives here. A johad needs open land.'); if (road / n > .05) return no('There is a main road here.'); if (hi - lo > 18) return no('Too steep for a pond.');
     if (existing.some(w => w.type === 'johad' && Math.hypot(w.a[0] - a[0], w.a[1] - a[1]) < T.r * 2)) return no('There is already a johad here.');
     disc(a, T.r, k => cells.push({ k, y: lo - T.deep })); return { ok: true, cost: T.cost, work: { type, a, r: T.r, cells, floor: lo - T.deep } };
   }

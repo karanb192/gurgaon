@@ -66,7 +66,7 @@ export class Water {
     this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm); const L = this.levels, n = [0, 0, 0], near = this.q.phone ? [500, 2400] : [1500, 5200], p = cam.position;
     for (const c of this.box) { if (!c.wet || !this.fr.intersectsBox(c.b)) continue; const d = Math.max(0, Math.hypot(c.x - p.x, c.z - p.z, (p.y - c.b.min.y) * .8) - P * DX * .7), l = d < near[0] ? 0 : d < near[1] ? 1 : 2; L[l].at.setXY(n[l]++, c.i * P, c.j * P); }
     L.forEach((l, i) => { l.g.instanceCount = n[i]; l.m.visible = n[i] > 0; l.at.needsUpdate = true; });
-    this.u.uAmb.value = Math.max(.16, sky.ambient * .92) * (1 - .45 * sky.night) + AIR.uMisc.value.z * .5; this.u.uNightW.value = sky.night; this.u.uRainHere.value = rainHere / 40;
+    this.u.uAmb.value = Math.max(.16, sky.ambient * .92) * (1 - .45 * sky.night) + AIR.uMisc.value.z * .5; this.u.uNightW.value = Math.max(sky.night, sky.gloom || 0); this.u.uRainHere.value = rainHere / 40;
   }
   /** Render the city upside down about the water level below the camera's gaze. */
   mirror(cam, level, hide) {

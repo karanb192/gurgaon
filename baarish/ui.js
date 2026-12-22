@@ -39,7 +39,7 @@ export class UI {
   }
   place(cam, sites, depth, W, H) {
     const used = []; SITES.map((s, i) => { const v = this.v.set(sites[i].lx, sites[i].y + 1, sites[i].lz), d = v.distanceTo(cam.position); v.project(cam); return { i, d, x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, on: v.z < 1 && Math.abs(v.x) < 1.05 && v.y > -1.05 && v.y < 1.25 && (d < 2600 || cam.position.y - sites[i].y > 350) }; }).sort((a, b) => a.d - b.d).forEach(p => {
-      const e = this.staffs[p.i]; e.style.visibility = p.on ? '' : 'hidden'; if (!p.on) return; const far = p.d > 2600 || W < 760; e.classList.toggle('far', far); let y = p.y; for (let k = 0; k < 6; k++) { const hit = used.find(u => Math.abs(u.x - p.x) < (far ? 92 : 120) && Math.abs(u.y - y) < 26); if (!hit) break; y = hit.y - 27; } used.push({ x: p.x, y }); e.style.transform = `translate(${p.x.toFixed(1)}px,${y.toFixed(1)}px)`; e.style.zIndex = 900 - Math.round(p.d / 20); this.staff(e, depth[p.i].max, 0, far ? SITES[p.i].short : SITES[p.i].name);
+      const e = this.staffs[p.i]; e.style.visibility = p.on ? '' : 'hidden'; if (!p.on) return; const far = p.d > 2600 || W < 760; e.classList.toggle('far', far); let y = p.y; for (let k = 0; k < 6; k++) { const hit = used.find(u => Math.abs(u.x - p.x) < (far ? 92 : 150) && Math.abs(u.y - y) < (far ? 26 : 104)); if (!hit) break; y = hit.y - (far ? 27 : 106); } used.push({ x: p.x, y }); e.style.transform = `translate(${p.x.toFixed(1)}px,${y.toFixed(1)}px)`; e.style.zIndex = 900 - Math.round(p.d / 20); this.staff(e, depth[p.i].max, 0, far ? SITES[p.i].short : SITES[p.i].name);
     });
   }
   say(t, hold = 4.2) { this.tickQ.push([t, hold]); if (this.tickQ.length > 2) this.tickQ.shift(); }
