@@ -165,6 +165,8 @@ export class FloodSim {
   }
   /** Depth in metres from the last poll (0 to 2.55). Cheap, for cars and labels. */
   depthNear(x, z, from = this.packed) { if (!from) return 0; const i = cellOf(x), j = cellOf(z); return from[((j >> 1) * (N / 2) + (i >> 1)) * 4 + (j & 1) * 2 + (i & 1)] / 100; }
+  /** Height of the drawn water surface at a point, or of the ground when dry. */
+  levelNear(x, z) { return this.base[cellOf(z) * N + cellOf(x)] + this.depthNear(x, z); }
   /** Exact state of one cell, now. Stalls; for tests and clicks. */
   probe(x, z) { const a = new Float32Array(4), i = cellOf(x), j = cellOf(z); this.r.readRenderTargetPixels(this.S[0], i, j, 1, 1, a); const k = j * N + i; return { depth: a[0], soaked: a[1], drained: a[2], peak: a[3], bed: this.bed[k * 4], open: this.bed[k * 4 + 1] }; }
   readAll() { const a = new Float32Array(N * N * 4); this.r.readRenderTargetPixels(this.S[0], 0, 0, N, N, a); return a; }
@@ -179,7 +181,7 @@ export class FloodSim {
         if (w.type === 'nallah') { if (w.under) this.bed[a + 3] = c.g - .2; if (c.y < this.bed[a]) this.bed[a] = c.y; this.bed[a + 1] = Math.max(.6, this.bed[a + 1]); this.bed[a + 2] = .015; this.base[c.k] = this.bed[a] + .1; this.soil[a + 3] = 0; }
         if (w.type === 'johad') { if (c.y < this.bed[a]) this.bed[a] = c.y; this.base[c.k] = this.bed[a] + .05; this.bed[a + 1] = 1; this.soil[a] = 40 * MM; this.soil[a + 1] = 20 * MM; this.soil[a + 2] = .5; }
         if (w.type === 'bund') { this.bed[a] = Math.max(this.bed[a], c.y); this.base[c.k] = this.bed[a] + .05; }
-        if (w.type === 'soak') { this.soil[a] = 200 * MM; this.soil[a + 1] = 35 * MM; this.soil[a + 2] = .3; this.bed[a + 2] = .07; } }
+        if (w.type === 'soak') { this.soil[a] = 420 * MM; this.soil[a + 1] = 25 * MM; this.soil[a + 2] = .3; this.bed[a + 2] = .07; } }
     }
     this.tBed.needsUpdate = this.tSoil.needsUpdate = this.tBase.needsUpdate = this.tFlag.needsUpdate = true;
   }

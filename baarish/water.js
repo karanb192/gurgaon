@@ -29,7 +29,7 @@ void main(){
   if(uCheap<.5&&uRainHere>.02&&px<.09)g+=rings(vW.xz*1.6,uT*1.3)*.30*min(1.,uRainHere)*(1.-smoothstep(.03,.09,px));
   vec3 n=normalize(vec3(-g.x,1.,-g.y));
   float deep=1.-exp(-h*1.9);
-  vec3 mud=mix(vec3(.47,.40,.29),vec3(.30,.265,.20),deep);                       // Gurgaon flood water is tea, not sea
+  vec3 mud=mix(vec3(.47,.40,.29),vec3(.245,.21,.15),deep);                       // Gurgaon flood water is tea, not sea
   mud*=.86+.28*wn(vW.xz*.012+7.);mud*=uAmb;
   float cosv=max(dot(-V,n),0.),fr=.04+.96*pow(1.-cosv,5.);float far=smoothstep(1.5,9.,px);fr=mix(fr,.34+.66*fr,.38+.55*far);
   vec3 r=reflect(V,n);r.y=abs(r.y);vec3 sky=airCol(vec3(r.x,r.y*.28,r.z))*(1.12+uBolt*1.2);vec3 refl=sky;
@@ -39,7 +39,7 @@ void main(){
   vec3 c=mix(mud,refl,fr);
   float gls=pow(max(dot(r,uSunDir),0.),180.)*.5;c+=vec3(1.,.85,.65)*gls*(1.-uNightW);
   float foam=smoothstep(1.1,2.8,sp)*smoothstep(.45,.75,mix(wn((vW.xz-v*f0*2.6)*vec2(.8)),wn((vW.xz-v*f1*2.6+31.)*vec2(.8)),m))*mid;c=mix(c,vec3(.78,.74,.66)*uAmb*1.15,foam*.55);
-  a*=mix(.80,.97,deep);
+  a*=mix(.42,.97,smoothstep(.10,.42,h));
   c=throughAir(c,vV);
   if(uMap>.0){float k=clamp(h/2.,0.,1.);vec3 b=mix(vec3(.22,.62,.95),vec3(.03,.16,.62),k);c=mix(c,b,uMap*.82);}
   gl_FragColor=vec4(c,a);

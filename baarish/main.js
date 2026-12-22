@@ -92,7 +92,8 @@ rig.onHold = pourAt;
 
 // ---- building
 function pick(t) { if (t && t === G.tool && t !== 'rain') t = null; G.tool = t; G.pts = []; ui.tool(t); works.preview(null, []); ui.tip(0, 0, ''); rig.hold = t === 'rain'; say(); sound.tick(); canvas.style.cursor = t ? 'crosshair' : 'grab'; if (t && t !== 'rain' && rig.now.d > 5200) rig.go({ d: 4600 }, .9); }
-function say() { const t = G.tool, T = TOOLS[t]; ui.dock(!t ? G.state === 'run' ? 'Pick a tool to build during the storm.' : G.list.length ? `${G.list.length} ${G.list.length === 1 ? 'work' : 'works'} sanctioned. Add more, or let it rain.` : 'Pick a tool, then click the map. Drag to move, right-drag to turn, scroll to zoom.' : t === 'rain' ? 'Press and hold on the city to pour. Right-drag or two fingers to turn, scroll or pinch to zoom.' : `${T.hint} ${T.steps[G.pts.length]}`); }
+const TAP = phone ? s => s.replace('Drag to move, right-drag to turn, scroll to zoom.', 'Two fingers turn and zoom.').replace('Right-drag or two fingers to turn, scroll or pinch to zoom.', 'Two fingers turn and zoom.').replace(/\bclick\b/g, 'tap').replace(/\bClick\b/g, 'Tap') : s => s;
+function say() { const t = G.tool, T = TOOLS[t]; ui.dock(TAP(!t ? G.state === 'run' ? 'Pick a tool to build during the storm.' : G.list.length ? `${G.list.length} ${G.list.length === 1 ? 'work' : 'works'} sanctioned. Add more, or let it rain.` : 'Pick a tool, then click the map. Drag to move, right-drag to turn, scroll to zoom.' : t === 'rain' ? 'Press and hold on the city to pour. Right-drag or two fingers to turn, scroll or pinch to zoom.' : `${phone && G.pts.length ? '' : T.hint} ${T.steps[G.pts.length]}`.trim())); }
 const money = d => G.state === 'cloud' ? 0 : G.state === 'run' ? d.cost * 2 : d.cost;
 const judge = p => { const d = design(sim, G.tool, [...G.pts, p], G.list), c = money(d); if (d.ok && G.state !== 'cloud' && spent() + c > BUDGET) return { ...d, ok: false, why: `₹${c} crore. You do not have it.` }; return d; };
 function aim(x, y) { hover = [x, y]; if (!G.tool || G.tool === 'rain') return; const h = rig.hit(x, y); if (!h) return ui.tip(0, 0, ''); const p = [h.x, h.z], T = TOOLS[G.tool], ready = G.pts.length + 1 >= T.points, d = ready ? judge(p) : { ok: true }; works.preview(G.tool, [...G.pts, p], d.ok); ui.tip(x, y, ready ? d.ok ? (G.state === 'cloud' ? 'Build here' : `₹${money(d)} crore`) + (d.top > 3.2 ? `, digging ${d.top.toFixed(1)} m deep` : '') : d.why : '', !d.ok); }
@@ -142,7 +143,7 @@ function draw(dt) {
   water.u.uMap.value += (Math.max(mapOn, .55 * Math.min(1, Math.max(0, (h - 1100) / 3000))) - water.u.uMap.value) * Math.min(1, dt * 6);
   traffic.update(G.speed || G.state === 'result' ? dt : 0, cam, rig.now, Math.max(sky.night, wet * .5), AIR.uMisc.value.y);
   city.update(cam); water.update(cam, sky, local);
-  water.mirror(cam, rig.gy + .12 + (sim.packed ? sim.depthNear(rig.now.x, rig.now.z) : 0), [streaks.mesh, works.lines, works.ghost]);
+  water.mirror(cam, sim.levelNear(rig.now.x, rig.now.z), [streaks.mesh, works.lines, works.ghost]);
   r.render(scene, cam);
   return { h, local };
 }

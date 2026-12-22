@@ -104,11 +104,13 @@ export class World {
     }
     return n;
   }
-  // A few footprints lie right across a road (gates, map slips). Take those out so every road can be driven.
+  // Some footprints lie across a road, or so far into it that a car cannot pass. Take those out so every road can be driven.
   _openRoads() {
-    const c = this.city, hit = new Map();
-    for (const r of this.roads) if (r.rank !== 14) for (let i = 0; i < r.n - 1; i++) { if (Math.max(Math.abs(r.off[i]), Math.abs(r.off[i + 1])) > 1) continue; const dx = r.pts[i * 2 + 2] - r.pts[i * 2], dz = r.pts[i * 2 + 3] - r.pts[i * 2 + 1], n = Math.ceil(Math.hypot(dx, dz) / 5); for (let k = 0; k < n; k++) { const b = c.buildingAt(r.pts[i * 2] + dx * k / n, r.pts[i * 2 + 1] + dz * k / n); if (b >= 0) hit.set(b, 1); } }
-    for (const b of hit.keys()) c.skip.add(b); return hit.size;
+    const c = this.city, hit = new Map(), own = c._mapCount ?? Infinity;
+    for (const r of this.roads) if (r.rank !== 14) for (let i = 0; i < r.n - 1; i++) { if (Math.max(Math.abs(r.off[i]), Math.abs(r.off[i + 1])) > 1) continue; const dx = r.pts[i * 2 + 2] - r.pts[i * 2], dz = r.pts[i * 2 + 3] - r.pts[i * 2 + 1], n = Math.ceil(Math.hypot(dx, dz) / 2.5), y = c.ground(r.pts[i * 2], r.pts[i * 2 + 1]) + .5; for (let k = 0; k < n; k++) {
+        const px = r.pts[i * 2] + dx * k / n, pz = r.pts[i * 2 + 1] + dz * k / n; for (let q = 0; q < 4; q++) { // can a car squeeze past, a little to one side?
+          const h = c.collide(px, pz, r.rank < 8 ? 1 : .05, y); if (!h || h.id >= own) break; if (r.rank < 8 && Math.hypot(h.x - px, h.z - pz) < .9) { const g = c.collide(h.x, h.z, .97, y); if (!g || g.depth < .04) break; } hit.set(h.id, 1); c.skip.add(h.id); } } }
+    return hit.size;
   }
 
   // ---- lazily built street furniture, 120 m cells, the same every visit

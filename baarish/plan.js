@@ -7,7 +7,7 @@ export const TOOLS = {
   johad: { name: 'Johad', cost: 8, points: 1, r: 110, deep: 7, hint: 'A pond, like the ones that used to be here. Needs open land.', steps: ['Click open land the water already passes through.'] },
   hump: { name: 'Speed breaker', cost: 4, points: 1, r: 60, lip: .35, hint: 'Raises the mouth of an underpass by 35 cm. The one thing this city has always known how to build.', steps: ['Click an underpass.'] },
   bund: { name: 'Bund', cost: 1.2, points: 2, reach: 600, high: 5, hint: 'An earth wall. Put it across a stream, not along it.', steps: ['Click one end.', 'Now click the other end.'] },
-  soak: { name: 'Soak park', cost: 3, points: 1, r: 250, hint: 'Dig up the tiles and let soil drink. Good early in a storm, full later.', steps: ['Click anywhere that is not solid buildings.'] },
+  soak: { name: 'Soak park', cost: 3, points: 1, r: 250, hint: 'Dig up the tiles and let the soil drink, road edges included. Good early in a storm, full later.', steps: ['Click anywhere that is not solid buildings.'] },
 };
 
 const line = (a, b, fn) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 3)); let p = null; for (let t = 0; t <= n; t++) { const x = a[0] + (b[0] - a[0]) * t / n, z = a[1] + (b[1] - a[1]) * t / n, i = cellOf(x), j = cellOf(z); if (p && p[0] === i && p[1] === j) continue; if (p && p[0] !== i && p[1] !== j) fn(p[1] * N + i, t / n); fn(j * N + i, t / n); p = [i, j]; } };
@@ -30,7 +30,7 @@ export function design(sim, type, pts, existing = []) {
     if (type === 'nallah') {
       let inv = 1e9, dig = 0, n = 0, top = 0, under = false; // starting in an underpass makes it a deep covered drain
       line(a, b, k => { const g = G[k]; if (sim.trench[k]) { inv = Math.min(inv, sim.bed0[k * 4]); under = true; cells.push({ k, y: sim.bed0[k * 4], g }); return; } inv = Math.min(inv, g - 2); dig += g - inv; top = Math.max(top, g - inv); n++; cells.push({ k, y: inv, g }); });
-      const deep = dig / Math.max(1, n), cost = Math.max(1, Math.round(L / 100 * T.cost * (1 + Math.max(0, deep - 2.6) * .9) * 2) / 2);
+      const deep = dig / Math.max(1, n), cost = Math.max(1, Math.round(L / 100 * T.cost * (1 + Math.max(0, deep - 2.6) * .4) * 2) / 2);
       if (top > 9) return no('That would be a tunnel. Try a route that goes downhill.', cost);
       return { ok: true, cost, top, work: { type, a, b, cells, under } };
     }
@@ -45,13 +45,13 @@ export function design(sim, type, pts, existing = []) {
     const X = cellMid(best.k % N), Z = cellMid(best.k / N | 0); for (let k = 0; k < N * N; k++) if (sim.tube[k] === t) cells.push({ k }); return { ok: true, cost: T.cost, work: { type, a: [X, Z], cells, tube: t, lip: T.lip } };
   }
   let lo = 1e9, hi = -1e9, n = 0, built = 0, tr = 0, wet = 0, road = 0; disc(a, T.r, k => { lo = Math.min(lo, G[k]); hi = Math.max(hi, G[k]); n++; built += 1 - sim.bed0[k * 4 + 1]; tr += sim.trench[k]; road += sim.flag[k * 4 + 1] / 255; });
-  if (tr) return no('There is an underpass here.');
   if (type === 'johad') {
+    if (tr) return no('There is an underpass here.');
     if (built / n > .07) return no('Somebody lives here. A johad needs open land.'); if (road / n > .05) return no('There is a main road here.'); if (hi - lo > 18) return no('Too steep for a pond.');
     if (existing.some(w => w.type === 'johad' && Math.hypot(w.a[0] - a[0], w.a[1] - a[1]) < T.r * 2)) return no('There is already a johad here.');
     disc(a, T.r, k => cells.push({ k, y: lo - T.deep })); return { ok: true, cost: T.cost, work: { type, a, r: T.r, cells, floor: lo - T.deep } };
   }
   if (built / n > .55) return no('This is all buildings. There is nothing to dig up.');
   if (existing.some(w => w.type === 'soak' && Math.hypot(w.a[0] - a[0], w.a[1] - a[1]) < T.r * 1.5)) return no('Already soaking here.');
-  disc(a, T.r, k => { if (!(sim.flag[k * 4 + 1] > 80)) cells.push({ k }); }); return { ok: true, cost: T.cost, work: { type, a, r: T.r, cells } };
+  disc(a, T.r, k => { if (!sim.trench[k]) cells.push({ k }); }); return { ok: true, cost: T.cost, work: { type, a, r: T.r, cells } };
 }

@@ -97,7 +97,7 @@ export class Vehicle {
     else if (this._deck && s.kind !== 'bridge' && this.y < s.y + 1.05) this._deck = null;
     // buildings, trees, poles, pillars
     for (const lf of [1.12, 0, -1.12]) {
-      const px = this.x + f.x * lf, pz = this.z + f.z * lf, h = c.collide(px, pz, S.halfW, this.y + .4);
+      const px = this.x + f.x * lf, pz = this.z + f.z * lf, h = c.collide(px, pz, S.halfW - .07, this.y + .4);
       if (h) { this.x += h.x - px; this.z += h.z - pz; this._bounce(lf, h.nx, h.nz, .12, 'wall'); if (h.depth > 1.4) jam = true; }
       for (const o of W.near.solids) {
         if (o.gone) continue; const dx = this.x + f.x * lf - o.x, dz = this.z + f.z * lf - o.z, R = S.halfW + o.r, d2 = dx * dx + dz * dz; if (d2 > R * R || this.y > o.y1 || this.y + 1.9 < o.y0) continue;

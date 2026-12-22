@@ -77,9 +77,10 @@ export class Story {
       const d = Math.hypot(k.x + k.dx * .5 - p.x, k.z + k.dz * .5 - p.z); if (d > 900) continue;
       if (k.state === 'loose') { k.t -= dt; k.kx += this.air.wind.x * 1.6 * dt + Math.sin(this.t * 2 + k.ph) * dt * 2; k.kz += this.air.wind.z * 1.6 * dt; k.ky -= dt * (1.3 + Math.sin(this.t * 3 + k.ph)); k.lean = Math.sin(this.t * 2.4 + k.ph); if (k.t < 0 || k.ky < this.city.ground(k.kx, k.kz) + 1) { k.state = 'gone'; k.t = 45; continue; } } else this._fly(k, this.t);
       if (d > 120 || f.perched) continue;
-      if (!this.carry && Math.hypot(k.kx - p.x, k.ky - p.y, k.kz - p.z) < 2.6) { k.state = 'gone'; k.t = 60; this.carry = { what: 'patang', col: k.col }; this.say('snatch', { col: k.col }); continue; }
-      if (k.state !== 'fly' || this.hurt > 0) continue; const u = clamp((p.y - k.y) / (k.ky - k.y), .02, .97); if (p.y < k.y || p.y > k.ky) continue; this.string(k, u, o); // height gives the place on the string, bar a small sag
-      for (const v of [u, Math.min(.97, u + .06)]) { this.string(k, v, o); if (Math.hypot(o.x - p.x, o.z - p.z) < .95 && Math.abs(o.y - p.y) < 2.5) { k.state = 'loose'; k.t = 25; this.hurt = 4; f.cap = Math.max(230, f.cap * .55); f.strength = Math.min(f.strength, f.cap); f.stun = .9; this.say('cut'); break; } }
+      if (!this.carry && Math.hypot(k.kx - p.x, k.ky - p.y, k.kz - p.z) < 3.1) { k.state = 'gone'; k.t = 60; this.carry = { what: 'patang', col: k.col }; this.say('snatch', { col: k.col }); continue; }
+      if (k.state !== 'fly' || this.hurt > 0 || p.y < k.y - 1 || p.y > k.ky + 1) continue; let ax = k.x, ay = k.y, az = k.z, hit = false;
+      for (let i = 1; i <= 10 && !hit; i++) { this.string(k, i / 10, o); const dx = o.x - ax, dy = o.y - ay, dz = o.z - az, u = clamp(((p.x - ax) * dx + (p.y - ay) * dy + (p.z - az) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); hit = Math.hypot(ax + dx * u - p.x, ay + dy * u - p.y, az + dz * u - p.z) < .95; ax = o.x; ay = o.y; az = o.z; }
+      if (hit) { k.state = 'loose'; k.t = 25; this.hurt = 4; f.cap = Math.max(230, f.cap * .55); f.strength = Math.min(f.strength, f.cap); f.stun = .9; this.say('cut'); }
     }
   }
   _rouse(o) { this.mob = 30; this.pecks = 0; this.sore = this.t + 3; const f = this.f; for (const c of this.crows) { const a = c.i * 1.05 + this.t; c.mode = 'chase'; c.t = .6 + c.i * .55; c.x = o.x + Math.cos(a) * (26 + c.i * 7); c.z = o.z + Math.sin(a) * (26 + c.i * 7); c.y = o.y + 6 + c.i * 2; c.vx = f.v.x * .4; c.vz = f.v.z * .4; c.vy = 1; } this.say('crows'); }

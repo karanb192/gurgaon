@@ -82,7 +82,7 @@ export class Solids {
   tight(x, y, z) { let n = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, s = Math.sin(a), c = Math.cos(a); if (this.blocked(x + s * 2.5, y - .3, z + c * 2.5, .5) || this.blocked(x + s * 5.5, y - .3, z + c * 5.5, .5)) n++; } return n > 2; }
   /** The nearest open spot around a point, for the rare case where a body is wedged. */
   free(p) {
-    let spare = null; for (let r = 0; r < 40; r += r < 8 ? 1 : 3) for (const h of [0, 1.5, 4, 9]) for (let i = 0; i < (r ? 12 : 1); i++) {
+    let spare = null; for (let r = 0; r < 40; r += r < 8 ? 1 : 3) for (const h of r > 8 ? [0, 4, 9] : [0, 1.5, 4, 9, 16, 26, 40, 65, 100]) for (let i = 0; i < (r ? 12 : 1); i++) {
       const a = i * Math.PI / 6, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, y = p.y + h; if (this.blocked(x, y, z, .6)) continue; spare ||= { x, y, z }; if (!this.tight(x, y, z)) return { x, y, z };
     } return spare || { x: p.x, y: p.y + 30, z: p.z };
   }
