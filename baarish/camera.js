@@ -4,18 +4,17 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = t => t < .5 ? 4 *
 
 export class Rig {
   constructor(cam, city, dom) {
-    this.cam = cam; this.city = city; this.dom = dom; this.now = { x: 0, z: 0, d: 4200, yaw: 0, pitch: .8, look: 0 }; this.want = { ...this.now }; this.free = true; this.onTap = () => { }; this.onHover = () => { }; this.onMove = () => { }; this.keys = new Set(); this.pts = new Map(); this.touched = 0; this.move = null; this.idle = null; this.drag = null;
+    this.cam = cam; this.city = city; this.dom = dom; this.now = { x: 0, z: 0, d: 4200, yaw: 0, pitch: .8, look: 0 }; this.want = { ...this.now }; this.free = true; this.onTap = () => { }; this.onHover = () => { }; this.onMove = () => { }; this.keys = new Set(); this.pts = new Map(); this.touched = 0; this.move = null; this.idle = null; this.hold = false; this.pouring = false;
     const f = (e, h, o) => dom.addEventListener(e, h, o);
     f('contextmenu', e => e.preventDefault());
-    f('pointerdown', e => { dom.setPointerCapture(e.pointerId); this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), b: e.button, moved: false }); this.stop(); if (this.pts.size === 2) { this.pinch = this._pinch(); for (const p of this.pts.values()) p.moved = true; } this.grab = this.pts.size === 1 && e.button === 0 && !e.shiftKey ? this.hit(e.clientX, e.clientY) : null; });
+    f('pointerdown', e => { dom.setPointerCapture(e.pointerId); this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), b: e.button, moved: false }); this.stop(); if (this.pts.size === 2) { this.pinch = this._pinch(); for (const p of this.pts.values()) p.moved = true; } if (this.hold) { const on = this.pts.size === 1 && e.button === 0 && !e.shiftKey; this.pouring = on; this.onHold(on ? e.clientX : null, e.clientY); } });
     f('pointermove', e => {
-      const p = this.pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') this.onHover(e.clientX, e.clientY); return; } const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (Math.hypot(p.x - p.x0, p.y - p.y0) > 7) p.moved = true; if (!p.moved || !this.free) return;
-      if (this.hold) { this.onHold(p.x, p.y); return; }
+      const p = this.pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') this.onHover(e.clientX, e.clientY); return; } const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (Math.hypot(p.x - p.x0, p.y - p.y0) > 7) p.moved = true; if (this.pouring) { this.onHold(p.x, p.y); return; } if (!p.moved || !this.free) return;
       if (this.pts.size === 2) { const q = this._pinch(), o = this.pinch; this.want.d = clamp(this.want.d * o.r / q.r, 35, 13000); let da = q.a - o.a; da = Math.atan2(Math.sin(da), Math.cos(da)); this.want.yaw += da; this.want.pitch = clamp(this.want.pitch + (q.y - o.y) * .004, .08, 1.5); this.pinch = q; this.now.yaw = this.want.yaw; }
       else if (p.b === 2 || p.b === 1 || e.shiftKey) { this.want.yaw -= dx * .0045; this.want.pitch = clamp(this.want.pitch + dy * .0035, .08, 1.5); this.now.yaw = this.want.yaw; this.now.pitch = this.want.pitch; }
       else { const s = this.now.d * 2 * Math.tan(this.cam.fov * Math.PI / 360) / innerHeight, c = Math.cos(this.now.yaw), n = Math.sin(this.now.yaw), fy = dy * s / Math.max(.35, Math.sin(this.now.pitch)); this._to(this.want.x - dx * s * c - fy * n, this.want.z + dx * s * n - fy * c); this.now.x = this.want.x; this.now.z = this.want.z; }
     });
-    const up = e => { const p = this.pts.get(e.pointerId); this.pts.delete(e.pointerId); if (this.pts.size < 2) for (const q of this.pts.values()) { q.x0 = q.x; q.y0 = q.y; } if (this.hold) { this.onHold(null); return; } if (p && !p.moved && e.type === 'pointerup' && p.b === 0) this.onTap(e.clientX, e.clientY); };
+    const up = e => { const p = this.pts.get(e.pointerId); this.pts.delete(e.pointerId); if (this.pts.size < 2) for (const q of this.pts.values()) { q.x0 = q.x; q.y0 = q.y; } if (this.pouring) { this.pouring = false; this.onHold(null); return; } if (this.hold && p && this.pts.size) return; if (p && !p.moved && e.type === 'pointerup' && p.b === 0) this.onTap(e.clientX, e.clientY); };
     f('pointerup', up); f('pointercancel', up);
     f('wheel', e => { e.preventDefault(); if (!this.free) return; this.stop(); const k = Math.exp(clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * .0016), d = clamp(this.want.d * k, 35, 13000), h = this.hit(e.clientX, e.clientY); if (h && d < this.want.d) { const q = 1 - d / this.want.d; this._to(this.want.x + (h.x - this.want.x) * q, this.want.z + (h.z - this.want.z) * q); } this.want.d = d; }, { passive: false });
     addEventListener('keydown', e => { if (e.target.closest?.('input,select,textarea') || e.metaKey || e.ctrlKey) return; this.keys.add(e.code); }); addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.keys.clear());
@@ -35,7 +34,7 @@ export class Rig {
     if (this.move) { const m = this.move; m.t = Math.min(1, m.t + dt / m.T); const e = ease(m.t); for (const q of ['x', 'z', 'yaw', 'pitch', 'look']) n[q] = m.a[q] + (m.b[q] - m.a[q]) * e; n.d = Math.exp(Math.log(m.a.d) + (Math.log(m.b.d) - Math.log(m.a.d)) * e) + m.lift * Math.sin(Math.PI * e); Object.assign(w, n); if (m.t === 1) { this.move = null; Object.assign(w, m.b); } }
     else {
       const a = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0), b = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0), r = (k.has('KeyQ') ? 1 : 0) - (k.has('KeyE') ? 1 : 0);
-      if ((a || b || r) && this.free) { this.idle = null; this.touched = performance.now(); const s = w.d * .9 * dt, c = Math.cos(w.yaw), q = Math.sin(w.yaw); this._to(w.x + (b * c - a * q) * s, w.z + (-b * q - a * c) * s); w.yaw += r * dt * 1.3; }
+      if ((a || b || r) && this.free) { this.idle = null; this.touched = performance.now(); const s = w.d * .6 * dt, c = Math.cos(w.yaw), q = Math.sin(w.yaw); this._to(w.x + (b * c - a * q) * s, w.z + (-b * q - a * c) * s); w.yaw += r * dt * 1.3; }
       if (this.idle) w.yaw += this.idle.spin * dt;
       const f = 1 - Math.exp(-dt * 9); for (const q in n) n[q] += (w[q] - n[q]) * f;
     }

@@ -104,7 +104,7 @@ print('trench cells in no site', int((trench & (site == 0)).sum()))
 if '--stat' in sys.argv:
     a = np.log10(acc.reshape(N, N)); lb = lab.reshape(N, N); pal = np.random.RandomState(4).randint(60, 230, (10, 3)); pal[0] = 25
     im = (pal[lb] * .5 + (np.clip(a - 1.5, 0, 3) / 3 * 200)[..., None]).clip(0, 255).astype('u1'); im[trench] = [255, 60, 0]
-    Image.fromarray(im).save('/private/tmp/claude-501/s/258183380137/scratchpad/acc.png'); sys.exit()
+    Image.fromarray(im).save('acc.png'); sys.exit()
 
 land = np.asarray(Image.open(f'{city}/land.png'))[::2, ::2]; lake = (land == 6) & ~trench; bed[lake] -= 1.
 bed = np.where(trench, G + cut - .4, bed)
