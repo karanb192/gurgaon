@@ -6,7 +6,7 @@ Three browser games on the real map of Gurgaon, India. You do not install anythi
 
 | Game | What you do |
 |---|---|
-| Thar | Drive a 4x4 anywhere in the city. Search for your own lane and start there. |
+| Thar | Drive a 4x4 anywhere in the city. Bad driving earns points and good driving costs them, until the police catch up. |
 | Baarish | Watch a storm flood nine underpasses. Then spend ₹50 crore to keep them open. |
 | Cheel | Glide as a black kite on the hot air above the towers. Steal lunch for two chicks. |
 
