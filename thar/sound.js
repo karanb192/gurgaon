@@ -16,6 +16,13 @@ export class Sound {
   }
   mute(m) { this.muted = m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : .8, this.ctx.currentTime, .03); }
   pause(p) { if (this.ctx) this.master.gain.setTargetAtTime(p || this.muted ? 0 : .8, this.ctx.currentTime, .06); }
+  /** Your hooter. */
+  siren(on) { if (!this.ctx) return; if (on && !this.hoot) this.hoot = this._wail(700, 1350, 2.3, 'sawtooth'); if (this.hoot) this.hoot.gain.setTargetAtTime(on ? .16 : 0, this.ctx.currentTime, .04); }
+  /** Theirs, by distance: 0 is off. */
+  police(v) { if (!this.ctx) return; if (v && !this.pol) this.pol = this._wail(560, 980, .42, 'square'); if (this.pol) this.pol.gain.setTargetAtTime(v * .13, this.ctx.currentTime, .08); }
+  _wail(lo, hi, hz, type) { const c = this.ctx, out = this.G(0, this.F('lowpass', 2400, .6, this.master)), o = c.createOscillator(), l = c.createOscillator(), d = c.createGain(); o.type = type; o.frequency.value = (lo + hi) / 2; l.type = 'triangle'; l.frequency.value = hz; d.gain.value = (hi - lo) / 2; l.connect(d); d.connect(o.frequency); o.connect(out); o.start(); l.start(); return out; }
+  /** A point scored: higher with the combo. */
+  tick(m = 1) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime; for (const [k, f] of [[0, 660], [.05, 990]]) { const o = c.createOscillator(), g = this.G(0, this.master); o.type = 'square'; o.frequency.value = f * (1 + (m - 1) * .12); o.connect(g); this._env(g, t + k, .003, .05, .09); o.start(t + k); o.stop(t + k + .15); } }
   horn(on) { if (this.ctx) this.hornG.gain.setTargetAtTime(on ? .85 : 0, this.ctx.currentTime, .012); }
   /** Every frame. s: rpm, throttle, speed, slip, soft, air, night, busy, wild */
   update(s) {

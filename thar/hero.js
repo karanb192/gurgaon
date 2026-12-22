@@ -123,6 +123,9 @@ export function hero() {
   return { body, glass, tint };
 }
 
+/** Bolt-on white light bar and two pods: subtle as a wedding. */
+export function ledBar() { const s = new Shape(); s.soft(0, 1.865, -.12, 1.16, .075, .075, .015, '#0b0c0d'); for (let i = 0; i < 12; i++) s.soft(-.506 + i * .092, 1.865, -.162, .074, .05, .012, .004, '#f4f8ff', DRL); for (const x of [-1, 1]) { s.soft(x * .52, .775, -1.86, .13, .10, .06, .015, '#0b0c0d'); s.soft(x * .52, .775, -1.893, .105, .075, .012, .004, '#f4f8ff', DRL); s.bar([x * .40, 1.80, -.12], [x * .40, 1.85, -.12], .014, '#0b0c0d'); } return s; }
+
 /** Axle along x, outer face +x: five split spokes, bright faces over a dark barrel. */
 export function heroWheel(r = .4) {
   const s = new Shape(), R = [0, 0, Math.PI / 2], rim = r * .655;

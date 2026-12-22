@@ -24,6 +24,7 @@
   <div class="board">
     <span class="hi" lang="hi">थार</span>
     <h1>All of Gurgaon.<br>One Thar.</h1>
+    <p class="rule">Bad driving earns points. Good driving costs you.</p>
     <button id="go" class="go">Start driving</button>
   </div>
   <div class="find">
@@ -38,6 +39,13 @@
 <section id="hud" hidden>
   <div id="road"><b></b><span></span></div>
   <div id="purse"><span id="money"></span><span id="found"></span></div>
+  <div id="bhau"><b id="b-n">0</b><em id="b-x"></em><span id="b-r"></span><div id="b-heat" aria-label="Police interest"><i></i><i></i><i></i><i></i><i></i><u id="b-pcr"></u></div></div>
+  <ul id="feed"></ul>
+  <div id="sig" hidden><i></i><b></b></div>
+  <div id="rec" hidden><i></i>REC <b></b></div>
+  <div id="mods">
+    <button data-m="film" aria-pressed="false">Film<kbd>F</kbd></button><button data-m="plate" aria-pressed="false">Plate<kbd>X</kbd></button><button data-m="led" aria-pressed="false">Lights<kbd>L</kbd></button><button data-m="hooter" aria-pressed="false">Hooter<kbd>G</kbd></button><button data-m="reel" aria-pressed="false">Reel<kbd>J</kbd></button>
+  </div>
   <nav id="tools">
     <button data-k="map" title="Map (M)"><svg viewBox="0 0 24 24"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3zm0 2.3 5 2.5v10.9l-5-2.5zM5 6.9l2.5-1v10.9l-2.5 1zm14 10.2-2.5 1V7.2l2.5-1z"/></svg><kbd>M</kbd></button>
     <button data-k="cam" title="Camera (C)"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2.5h6L17 7h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 7zm8 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg><kbd>C</kbd></button>
@@ -75,17 +83,22 @@
     <button id="resume" class="go">Keep driving</button>
     <div class="paints" role="radiogroup" aria-label="Paint"></div>
     <label class="slide">Time of day <output id="clock"></output><input id="hour" type="range" min="0" max="23.9" step="0.1"></label>
-    <div class="sw"><button id="q-flow" aria-pressed="true">Clock runs</button><button id="q-busy" aria-pressed="true">Traffic</button><button id="q-low" aria-pressed="false">Lighter graphics</button></div>
+    <div class="sw"><button id="q-flow" aria-pressed="true">Clock runs</button><button id="q-busy" aria-pressed="true">Traffic</button><button id="q-low" aria-pressed="false">Lighter graphics</button><button id="q-points" aria-pressed="true">Points for bad driving</button></div>
+    <button id="q-slip" class="plainlink">See my slip so far</button>
     <dl id="stats"></dl>
     <table class="keys"><tbody>
       <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</td><td>Drive</td><td><kbd>Space</kbd></td><td>Handbrake</td></tr>
       <tr><td><kbd>H</kbd></td><td>Horn</td><td><kbd>R</kbd></td><td>Back on the road</td></tr>
       <tr><td><kbd>M</kbd></td><td>Map and jump</td><td><kbd>C</kbd> <kbd>V</kbd></td><td>Camera, look back</td></tr>
       <tr><td><kbd>N</kbd></td><td>Time of day</td><td><kbd>P</kbd></td><td>Hide everything</td></tr>
-      <tr><td><kbd>B</kbd></td><td>Stereo</td><td><kbd>K</kbd></td><td>Mute</td></tr></tbody></table>
+      <tr><td><kbd>B</kbd></td><td>Stereo</td><td><kbd>K</kbd></td><td>Mute</td></tr>
+      <tr><td><kbd>F</kbd> <kbd>X</kbd> <kbd>L</kbd></td><td>Film, plate, lights</td><td><kbd>G</kbd> <kbd>J</kbd></td><td>Hooter, reel</td></tr>
+      <tr><td><kbd>Q</kbd> <kbd>E</kbd></td><td>Indicators (costs points)</td><td></td><td></td></tr></tbody></table>
     <p class="foot"><button id="link">Copy a link to this spot</button><a href="../">All three games</a></p>
   </div>
 </section>
+
+<section id="bill" hidden><div class="wrap"><canvas id="paper"></canvas><div class="acts"><button id="b-pay" class="go"></button><button id="b-papa">Call Papa</button><button id="b-save">Save picture</button></div></div></section>
 
 <section id="fail" hidden><div class="sheet"><h2></h2><p></p><p><a href="../">Back to the front page</a></p></div></section>
 <noscript><p style="position:fixed;inset:40% 10%;z-index:9">This game needs JavaScript switched on.</p></noscript>

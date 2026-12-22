@@ -162,6 +162,9 @@ function all() {
   return { hatch: hatch(), sedan: sedan(), suv: suv(), auto: auto(), erick: erick(), bus: bus(), truck: truck(), tempo: tempo(), scooter: bike({ scooter: true, pillion: true, helmet: '#b9bcc0' }), bike: bike({}), rider: bike({ box: '#d8552a', top: '#d8552a', helmet: '#d8552a' }), milk: bike({ milk: true, top: '#d9d2bd', helmet: '#5a3c22' }), tractor: tractor() };
 }
 
+/** The police car: the ordinary SUV in white, a blue stripe and a light bar. No crest, no department. */
+export function pcr() { const s = new Shape().merge(suv().shape); for (const x of [-1, 1]) { s.box(x * .918, .93, .25, .012, .15, 3.2, '#143a86'); s.box(x * .918, .80, .25, .012, .035, 3.2, '#b3150f'); } s.box(0, 1.80, .15, 1.16, .05, .24, '#141517'); s.soft(-.30, 1.86, .15, .52, .10, .20, .03, '#c4141c'); s.soft(.30, 1.86, .15, .52, .10, .20, .03, '#1746c9'); return s; }
+
 // ---- animals and props
 export function cow(sit) { // body only; the head turns by itself
   const s = new Shape(), W = '#ffffff', d = sit ? -.72 : 0; s.loft([{ z: -.72, p: [[.08, .95 + d], [.20, 1.10 + d], [.17, 1.36 + d], [.05, 1.46 + d]] }, { z: -.46, p: [[.12, .72 + d], [.29, .98 + d], [.25, 1.42 + d], [.08, 1.62 + d]] }, { z: -.15, p: [[.14, .66 + d], [.35, .95 + d], [.29, 1.32 + d], [.06, 1.42 + d]] }, { z: .35, p: [[.14, .64 + d], [.37, .95 + d], [.30, 1.30 + d], [.05, 1.38 + d]] }, { z: .72, p: [[.12, .74 + d], [.30, 1.02 + d], [.26, 1.32 + d], [.05, 1.40 + d]] }, { z: .90, p: [[.05, .92 + d], [.16, 1.08 + d], [.12, 1.26 + d], [.03, 1.32 + d]] }], W, PAINT, 80);
