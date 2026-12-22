@@ -102,7 +102,7 @@ export class Traffic {
 
 /** Painted tailboards. */
 function truckBack(scene, i) {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 600; const g = cv.getContext('2d'), [bg, a, b, c] = [['#d99a1b', 'HORN OK PLEASE', 'बुरी नज़र वाले तेरा मुँह काला', 'USE DIPPER AT NIGHT'], ['#1f5fa0', 'BLOW HORN', 'हम दो हमारे दो', 'KEEP DISTANCE'], ['#1d7a4a', 'HORN OK PLEASE', 'माँ का आशीर्वाद', 'धीरे चलोगे तो बार बार मिलोगे']][i];
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 600; const g = cv.getContext('2d'), [bg, a, b, c] = [['#d99a1b', 'HORN OK PLEASE', 'जगह मिलने पर साइड दी जाएगी', 'USE DIPPER AT NIGHT'], ['#1f5fa0', 'BLOW HORN', 'फिर मिलेंगे', 'KEEP DISTANCE'], ['#1d7a4a', 'HORN OK PLEASE', 'ओके, बाय बाय', 'धीरे चलोगे तो बार बार मिलोगे']][i];
   g.fillStyle = bg; g.fillRect(0, 0, 1024, 600); g.strokeStyle = '#f7e7c0'; g.lineWidth = 12; g.strokeRect(22, 22, 980, 556); g.strokeStyle = '#b3231d'; g.lineWidth = 8; g.strokeRect(42, 42, 940, 516);
   for (const x of [130, 894]) for (const y of [300]) { for (let k = 0; k < 10; k++) { g.save(); g.translate(x, y); g.rotate(k * .628); g.fillStyle = k % 2 ? '#f1c622' : '#c2271f'; g.beginPath(); g.ellipse(0, -46, 17, 40, 0, 0, 7); g.fill(); g.restore(); } g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x, y, 20, 0, 7); g.fill(); }
   const T = (t, y, px, col, w = 620) => { g.textAlign = 'center'; g.font = `800 ${px}px Overpass, Mukta, sans-serif`; const m = g.measureText(t).width; if (m > w) g.font = `800 ${px * w / m}px Overpass, Mukta, sans-serif`; g.lineWidth = 12; g.strokeStyle = '#2a1408'; g.strokeText(t, 512, y); g.fillStyle = col; g.fillText(t, 512, y); }; T(a, 180, 110, '#ffffff', 880); T(b, 330, 76, '#ffe06a', 560); T(c, 490, 70, '#ffffff', 820);

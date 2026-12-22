@@ -4,9 +4,11 @@ import { hash } from '../lib/city.js';
 import { G, FULL } from './flight.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, D3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 export const FOOD = [['samosa', 'Hey! That was my samosa!'], ['fish pakora', 'The fish! It took the fish!'], ['seekh kebab', 'Arre, cheel! Not the kebab!'], ['jalebi', 'My jalebi! Come back!'], ['chicken tikka', 'Who left the tikka uncovered?'], ['paneer pakora', 'Mummy, the cheel took my pakora!'], ['aloo paratha', 'Oye! That paratha had butter on it!'], ['momos', 'My momos! And the chutney!']];
-export const SIGHTS = [['Cyber Hub', 2066, -3859], ['Gateway Tower', 2223, -4230], ['Ambience Mall', 2866, -4889], ['the MG Road malls', 1490, -2220], ['IFFCO Chowk', 482, -1366], ['Leisure Valley', -114, -1063], ['Signature Tower Chowk', -924, -737], ['Millennium City Centre', 505, 73], ['the golf course', 3809, 469], ['Golf Course Road', 3175, 1477], ['Sikanderpur station', 2496, -2358], ['Sadar Bazar', -3767, -115], ['Sheetla Mata Mandir', -3592, -2018], ['the Biodiversity Park', 2438, 3114], ['the old railway station', -5400, -3223], ['Udyog Vihar', 1296, -4460], ['Galleria Market', 1405, -793], ['Hong Kong Bazaar', 2254, 4330], ['the Aravalli ridge', 4820, 1000]];
+export const SIGHTS = [['Cyber Hub', 2066, -3859], ['Gateway Tower', 2223, -4230], ['Ambience Mall', 2866, -4889], ['the MG Road malls', 1490, -2220], ['IFFCO Chowk', 482, -1366], ['Leisure Valley', -114, -1063], ['Signature Tower Chowk', -924, -737], ['Millennium City Centre', 505, 73], ['the golf course', 3809, 469], ['Golf Course Road', 3175, 1477], ['Sikanderpur station', 2496, -2358], ['Sadar Bazar', -3767, -115], ['Kingdom of Dreams', 118, -896], ['the Biodiversity Park', 2438, 3114], ['the old railway station', -5400, -3223], ['Udyog Vihar', 1296, -4460], ['Galleria Market', 1405, -793], ['Hong Kong Bazaar', 2254, 4330], ['the Aravalli ridge', 4820, 1000]];
 export const PATANG = ['#e0246e', '#f2b01e', '#1e9a5a', '#1590c6', '#f4efe2', '#7b3fb0', '#ee5a24', '#111111'];
 const DAILY = 3;
+// Places of worship on the map: no rooftop food within 300 m of one.
+const QUIET = [[-5278, -746], [-5002, -1915], [-3888, 1611], [-3853, 1490], [-3624, -2037], [-3591, -2018], [-3483, -120], [-3167, -6095], [-2630, -1525], [-2314, 2309], [-1878, 531], [-1188, -5350], [-973, 654], [-907, -5075], [-889, 626], [-678, 4886], [-471, 2112], [-281, 479], [-264, 3562], [-119, 3666], [421, -3156], [1090, -2606], [1096, -2578], [2143, 700], [2535, -3673], [2548, -2028], [2875, -2593], [3300, 3893], [3571, -3804], [3978, -5853], [4056, 3689], [4910, -5427], [4975, -2324], [5323, -5439], [5507, -5216]];
 
 export class Story {
   constructor(city, air, solids, f, save = {}) {
@@ -28,7 +30,7 @@ export class Story {
     }); return best;
   }
   _food() {
-    this.food = []; const put = (x, z, R = 190) => { if (this.food.some(o => Math.hypot(o.x - x, o.z - z) < 420)) return; const r = this._roof(x, z, R, 5, 24, 130); if (!r || this.food.some(o => Math.hypot(o.x - r.x, o.z - r.z) < 330)) return; const k = this.food.length; this.food.push({ x: r.x, y: r.y + .95, z: r.z, kind: k % FOOD.length, ready: 0, a: hash(k + 40) * 6.28, id: k, plume: this.air.plume(r.x, r.z, r.y) }); };
+    this.food = []; const put = (x, z, R = 190) => { if (this.food.some(o => Math.hypot(o.x - x, o.z - z) < 420)) return; const r = this._roof(x, z, R, 5, 24, 130); if (!r || QUIET.some(q => Math.hypot(q[0] - r.x, q[1] - r.z) < 300) || this.food.some(o => Math.hypot(o.x - r.x, o.z - r.z) < 330)) return; const k = this.food.length; this.food.push({ x: r.x, y: r.y + .95, z: r.z, kind: k % FOOD.length, ready: 0, a: hash(k + 40) * 6.28, id: k, plume: this.air.plume(r.x, r.z, r.y) }); };
     for (const [x, z] of [[1760, -3340], [1560, -3150], [2010, -2800], [2520, -3300], [1500, -2650], [2260, -1900], [1560, -1450], [3200, -3300]]) put(x, z, 260); for (let k = 0; k < 400 && this.food.length < 46; k++) put((hash(k * 2.1) - .5) * 10200, (hash(k * 3.7 + 9) - .5) * 10200);
   }
   _patangs() {
