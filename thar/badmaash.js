@@ -4,7 +4,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, pick = l => l[Math.random(
 
 // id: [name on the slip, toy fine]
 export const OFFENCES = {
-  wrong: ['Driving on the wrong side', 1500], red: ['Jumping a red light', 1000], fast: ['Overspeeding', 1500], cam: ['Smiling at a speed camera', 2000], path: ['Using the footpath as a lane', 1000], divider: ['Taking the divider', 1200], barricade: ['Barricade was only a suggestion', 800], shave: ['Squeezing through gaps', 700], horn: ['Horn, for no reason', 500], hooter: ['Hooter, without being anybody', 2000], music: ['Music for the whole sector', 500], block: ['Parked in the middle of the road', 900], drift: ['Going sideways', 800], donut: ['Doughnuts, society parking style', 1500], air: ['Leaving the ground', 700], reel: ['Making a reel while driving', 2500],
+  wrong: ['Driving on the wrong side', 1500], red: ['Jumping a red light', 1000], fast: ['Overspeeding', 1500], cam: ['Smiling at a speed camera', 2000], path: ['Using the footpath as a lane', 1000], divider: ['Taking the divider', 1200], barricade: ['Barricade was only a suggestion', 800], shave: ['Squeezing through gaps', 700], horn: ['Horn, for no reason', 500], hooter: ['Hooter, without being anybody', 2000], music: ['Music for the whole sector', 500], block: ['Parked in the middle of the road', 900], drift: ['Going sideways', 800], donut: ['Doughnuts, society parking style', 1500], air: ['Leaving the ground', 700], reel: ['Making a reel while driving', 2500], tail: ['Sitting on a bumper', 800], park: ['Short cut across a park', 1200],
 };
 const MODS = { film: ['Full black film', 1500], plate: ['Number plate says SYSTEM', 2500], led: ['Lights visible from Jaipur', 1500] };
 const RANKS = [[-1e9, 'Sharif aadmi'], [0, 'Learner’s licence'], [1000, 'Colony ka hero'], [3500, 'Sector famous'], [9000, 'Bhaiya ji'], [20000, 'Full system'], [45000, 'Not every Thar, but always this one']];
@@ -13,7 +13,8 @@ export const rankOf = s => { let r = RANKS[0][1]; for (const [n, t] of RANKS) if
 const SAY = {
   red: ['Red light? Which red light?', 'Red means the others stop.', 'It was orange in your heart.'], wrong: ['Wrong side. It saves a U-turn.', 'You are not lost. They are in your way.', 'Now you live here.'],
   redstop: ['You stopped at a red light. The cars behind are worried about you.', 'Stopped at red. Somebody is filming this.', 'Red light respected. Check your temperature.'],
-  decent: ['Fifteen seconds of decent driving. Are you feeling well?', 'Calm, in lane, under the limit. Whose car is this?', 'An uncle in an Alto just nodded at you.', 'Your driving instructor is crying with joy.'],
+  tail: ['He can read your fuel gauge from there.', 'Any closer and you share a number plate.'], park: ['There is no road here. There is now.', 'The park had it coming. No, it did not.'],
+  decent: ['No rule broken for a while. Are you feeling well?', 'Your reputation is leaking.', 'Other Thars have started to talk.', 'Careful. People will think it is a rental.', 'Calm, in lane, under the limit. Whose car is this?', 'An uncle in an Alto just nodded at you.', 'Your driving instructor is crying with joy.'],
   way: ['You let someone cross. They do not know what to do now.', 'You gave way. The Thar group has removed you.'], signal: ['You used an indicator. Now everyone knows your plans.', 'Indicator. In Gurgaon. Bold.', 'Indicators are sold separately. You found yours.'],
   person: ['That was a person. People are never points.', 'Too close to someone on foot. That is not swagger.'], emi: ['20 missed calls from the EMI people.', 'Papa: “Beta, where is the car?”', 'Mummy: “Drive slowly. And bring dahi.”', 'Society group: “Whose black Thar is this?”', 'Your cousin wants the car for one shaadi. For three days.', 'Insurance renewal is due. They have seen your reels.'],
   spotted: ['Police. They saw that. All of that.', 'Blue light in the mirror. It is not a DJ.', 'A PCR would like a word.'], lost: ['You lost them. They have your number, though.', 'Gone. They will send it by SMS.'], lostSystem: ['You lost them. They wrote down the number: SYSTEM.'],
@@ -22,7 +23,7 @@ const SAY = {
 export class Badmaash {
   constructor(o) { Object.assign(this, o); this.on = true; this.t = 0; this.mods = { film: false, plate: false, led: false, hooter: false }; this.nextJoke = 70; this.cool = {}; this.trail = []; this.pcr = null; this.wait = 0; this.best = 0; this.feed = []; this.fresh(); }
   /** A new run: after a slip, or the first drive. */
-  fresh() { this.score = 0; this.heat = 0; this.rows = {}; this.recent = new Map(); this.runs = {}; this.rank = 1; this.papa = false; this.reel = null; this.calm = 0; this.lastBad = this.t; this.spin = 0; this.busted = 0; }
+  fresh() { this.score = 0; this.heat = 0; this.rows = {}; this.recent = new Map(); this.runs = {}; this.rank = 1; this.papa = false; this.reel = null; this.calm = 0; this.lastBad = this.t; this.spin = 0; this.busted = 0; this.leak = null; }
   _once(k, s) { if ((this.cool[k] || 0) > this.t) return false; this.cool[k] = this.t + s; return true; }
   get mult() { let n = 0; for (const [k, t] of this.recent) if (this.t - t < 10) n++; else this.recent.delete(k); return clamp(n, 1, 5); }
   get level() { return Math.min(5, Math.floor(this.heat)); }
@@ -49,6 +50,13 @@ export class Badmaash {
     if (!this.on) return; if (m === 'reel') { if (this.reel || !this._once('reel', 45)) { if (!this.reel) this.say('Phone is hot. Let it cool.', 'plain'); return; } this.reel = { t: 20, from: this.score }; (this.rows.reel ||= { n: 0, p: 0 }).n++; this.heat = Math.min(5.9, this.heat + .5); this.say('Recording. Camera on, logic off.', 'good'); return; }
     const on = this.mods[m] = !this.mods[m]; this.rig.setMods(this.mods); if (m === 'hooter') this.snd.siren(on); if (on && this._once('mod' + m, 40)) this.say({ film: 'Full black film. You cannot see out either.', plate: 'The plate now says SYSTEM. Very subtle.', led: 'Oncoming traffic can now see tomorrow.', hooter: 'Hooter on. You are nobody, loudly.' }[m], 'plain');
   }
+  /** Nobody expects manners from this car. 12 s without an offence and the points drain, faster with time and with a big score.
+   *  Not while parked, chased, or carrying someone who asked for a gentle ride. */
+  _leak(dt, moving) {
+    const idle = this.t - this.lastBad, care = this.game.ride && this.game.ride.who.mood === 'care'; if (idle < 12) { this.leak = null; return; } if (care) { this.lastBad = Math.max(this.lastBad, this.t - 11); return; } if (!moving || this.pcr || this.score <= -500) return;
+    const r = this.rows['-decent'] ||= { n: 0, p: 0 }; if (!this.leak) { this.leak = { p: 0, key: '-leak' + this.t }; r.n++; this.recent.clear(); this.snd.chime(-1, 2); } if (this._once('sayleak', 16)) this.say(pick(SAY.decent), 'plain');
+    const p = (8 + Math.max(0, this.score) * .006) * Math.min(3, 1 + (idle - 12) / 12) * dt; this.score -= p; r.p -= p; this.leak.p += p; this._feed(this.leak.key, -this.leak.p, 'No rule broken');
+  }
   signal() { if (this.on && this._once('signal', 4)) this.good('signal', 100); }
 
   // ---- signals: same clock as the traffic uses
@@ -62,14 +70,15 @@ export class Badmaash {
     if (this.reel) { this.reel.t -= dt; if (this.reel.t <= 0) { const got = this.score - this.reel.from, views = Math.max(41, Math.round(got * (28 + Math.random() * 30))); this.reel = null; this.heat = Math.min(5.9, this.heat + .6); this.say(got > 0 ? `${views.toLocaleString('en-IN')} views. One of them is the traffic police.` : `${views} views. “Bro just drove normally.”`, 'plain'); this.snd.chime(1, 3); } }
     // continuous offences
     const road = c.road, moving = v > 4; if (G.wrong > 1) this.flow('wrong', 45, dt); if (kmh > 98 && c.on !== 'ground') this.flow('fast', 16 + (kmh - 98) * .5, dt); if (this.mods.hooter && moving) { this.flow('hooter', 16, dt); if ((this.hootT = (this.hootT || 0) - dt) < 0) { this.hootT = .7; this.traffic.horn(c); } } if (x.beat && moving) this.flow('music', 5, dt); if (x.horn) { this.hornT = (this.hornT || 0) + dt; if (this.hornT > 1.2) this.flow('horn', 14, dt); } else this.hornT = 0;
-    if ((this.pathT = (this.pathT || 0) - dt) < 0) { this.pathT = .2; this.onPath = false; if (c.on === 'ground' && v > 5.5) { const n = this.world.city.nearestRoad(c.x, c.z, 16, r => r.rank <= 6 && r.rank !== 8); this.onPath = !!n && n.dist < n.road.width / 2 + 4.5; } } if (this.onPath) this.flow('path', 30, dt);
+    if ((this.pathT = (this.pathT || 0) - dt) < 0) { this.pathT = .2; this.onPath = this.onGreen = false; if (c.on === 'ground' && v > 5.5) { const n = this.world.city.nearestRoad(c.x, c.z, 16, r => r.rank <= 6 && r.rank !== 8); this.onPath = !!n && n.dist < n.road.width / 2 + 4.5; this.onGreen = !this.onPath && [3, 5, 7].includes(this.world.city.landAt(c.x, c.z)); } } if (this.onPath) this.flow('path', 30, dt); else if (this.onGreen) this.flow('park', 25, dt);
+    let tail = false; if (v > 8.3) for (const a of this.traffic.list) { if (a.d > 14 || a.wrong || a.v < 5) continue; const dx = a.x - c.x, dz = a.z - c.z, fw = dx * f.x + dz * f.z - (a.len + 4.1) / 2; if (fw > 0 && fw < 5 && Math.abs(dx * f.rx + dz * f.rz) < 1.6) { tail = true; break; } } this.tailT = tail ? (this.tailT || 0) + dt : 0; if (this.tailT > 1.2) this.flow('tail', 18, dt);
     const sig = this.sig = this.ahead(); let jam = 0; if (v < .5 && road && c.on !== 'ground' && !(sig && sig.red && sig.d < 40)) for (const a of this.traffic.list) if (a.d < 26 && a.v < .8 && !a.wrong) jam++; this.jamT = jam > 1 ? (this.jamT || 0) + dt : 0; if (this.jamT > 2.5) this.flow('block', 12 + jam * 5, dt, `Parked in the middle. ${jam} waiting`);
     // doughnuts
     const dy = Math.atan2(Math.sin(c.yaw - (this.yaw0 ?? c.yaw)), Math.cos(c.yaw - (this.yaw0 ?? c.yaw))); this.yaw0 = c.yaw; const slide = Math.abs(Math.atan2(c.vR, Math.max(.1, Math.abs(c.vF)))) > .16 && v > 2.5; if (slide) { this.spin += dy; this.spinOff = 0; } else if ((this.spinOff = (this.spinOff || 0) + dt) > .8) this.spin = 0; if (Math.abs(this.spin) > TAU) { this.spin = 0; this.hit('donut', 260, 'Doughnut'); }
     // signals
     if (sig) { const id = 's' + sig.q[0]; if (this.sigId === id && this.sigD > 9 && sig.d <= 9 && v > 4 && sig.red && this._once(id, 8)) { this.hit('red', 220, 'Jumped a red light'); if (this._once('sayred', 12)) this.say(pick(SAY.red), 'plain'); } this.sigId = id; this.sigD = sig.d; if (sig.red && v < .6 && sig.d > 7 && sig.d < 36) { this.redT = (this.redT || 0) + dt; if (this.redT > 1.8 && this._once('stop' + id, 40)) this.good('redstop', 200); } else this.redT = 0; } else this.sigId = null;
     // manners
-    if (moving && kmh < (road && road.rank < 2 ? 78 : 58) && c.on !== 'ground' && this.t - this.lastBad > 5) { this.calm += dt; if (this.calm > 15) { this.calm = 0; this.good('decent', 100); } }
+    this._leak(dt, moving);
     if (v < .8 && this.vpeak > 5 && this._once('look', .3)) { const near = (px, pz) => { const dx = px - c.x, dz = pz - c.z, fw = dx * f.x + dz * f.z; return fw > 2 && fw < 10 && Math.abs(dx * f.rx + dz * f.rz) < 2.4; }; if ((this.dress.walkers.some(p => near(p.x + p.ux * p.s + (p.dx || 0), p.z + p.uz * p.s + (p.dz || 0)))) && this._once('way', 20)) { this.vpeak = 0; this.good('way', 150); } }
     if (this.t - this.lastBad > 9) this.heat = Math.max(0, this.heat - dt * (this.pcr ? .02 : .06)); if (this.t > this.nextJoke && v > 3 && !this.pcr) { this.nextJoke = this.t + 95 + Math.random() * 70; this.say(pick(SAY.emi), 'plain'); }
     this._police(dt);
