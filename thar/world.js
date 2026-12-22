@@ -1,0 +1,193 @@
+// The driveable world on top of lib/city.js: road graph, street furniture, and solid things.
+// No drawing here, so the robot driver uses exactly what the player drives on.
+import { LAND, hash } from '../lib/city.js';
+
+export const CELL = 120;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const vkey = (x, z) => (Math.round(x * 10) + 70000) * 140001 + Math.round(z * 10) + 70000;
+export const rnd = (a, b = 0, c = 0) => hash(a * 1.31 + b * 7.17 + c * 13.7 + 0.5);
+
+// Lane plan. India keeps left, so "lane 0" is the slow lane at the left edge of the travel direction.
+export function lanes(r) { return r.oneway ? Math.max(1, Math.round((r.width - 1.6) / 3.4)) : Math.max(1, Math.round((r.width / 2 - .3) / 3.4)); }
+/** Offset to the RIGHT of travel for a lane; negative = left of the centre line. */
+export function laneOffset(r, lane) {
+  const n = lanes(r), k = clamp(lane, 0, n - 1);
+  if (r.oneway) return n === 1 ? 0 : -r.width / 2 + 1 + (r.width - 2) * (k + .5) / n;
+  const half = r.width / 2; return -half + half * (k + .5) / n + (n === 1 ? .1 : 0);
+}
+
+export class World {
+  constructor(city) {
+    this.city = city; this.cells = new Map(); this.near = { x: 1e9, z: 1e9, solids: [], bumps: [] }; this.removed = new Set();
+    this.roads = city.roads; this._index(); this.flattened = this._flattenCulverts(); this._seed();
+  }
+
+  // ---- graph: which roads meet at a vertex
+  _index() {
+    const one = new Map(), many = this.nodes = new Map();
+    for (const r of this.roads) for (let i = 0; i < r.n; i++) {
+      const k = vkey(r.pts[i * 2], r.pts[i * 2 + 1]), v = r.id * 65536 + i, o = one.get(k);
+      if (o === undefined) one.set(k, v); else { let l = many.get(k); if (!l) many.set(k, l = [o]); l.push(v); }
+    }
+    for (const r of this.roads) { const L = r.cum = new Float32Array(r.n); for (let i = 1; i < r.n; i++) L[i] = L[i - 1] + Math.hypot(r.pts[i * 2] - r.pts[i * 2 - 2], r.pts[i * 2 + 1] - r.pts[i * 2 - 1]); r.length = L[r.n - 1]; }
+  }
+  node(r, i) { return this.nodes.get(vkey(r.pts[i * 2], r.pts[i * 2 + 1])); }
+  /** Legal ways to carry on from vertex i of road r. Each is {r,i,dir}. */
+  exits(r, i, dir, wrongWay = false) {
+    const out = [], l = this.node(r, i), add = (q, k, d) => { if (d > 0 ? k < q.n - 1 : k > 0) if (!q.oneway || (d > 0) !== wrongWay) out.push({ r: q, i: k, dir: d }); };
+    if (!l) { add(r, i, dir); return out; }
+    for (const v of l) { const q = this.roads[Math.floor(v / 65536)], k = v % 65536; if (q === r) { add(q, k, dir); continue; } add(q, k, 1); add(q, k, -1); }
+    return out;
+  }
+
+  // Small lanes that hop a drain are mapped as 6.5 m bridges with no approach. Put them back on the ground.
+  _flattenCulverts() {
+    const R = this.roads, small = r => r.rank >= 5 && r.rank <= 8, q = [], seen = new Set(); let n = 0;
+    for (const r of R) if (small(r)) for (let i = 1; i < r.n; i++) if (Math.abs(r.off[i] - r.off[i - 1]) > .14 * Math.hypot(r.pts[i * 2] - r.pts[i * 2 - 2], r.pts[i * 2 + 1] - r.pts[i * 2 - 1]) + .02) { q.push(r); break; }
+    while (q.length) {
+      const r = q.pop(); if (seen.has(r)) continue; seen.add(r); let hit = false;
+      for (let i = 0; i < r.n; i++) {
+        if (Math.abs(r.off[i]) < .01) continue; const l = this.node(r, i); let keep = 0;
+        if (l) for (const v of l) { const o = R[Math.floor(v / 65536)]; if (!small(o)) keep = o.off[v % 65536]; else if (!seen.has(o)) q.push(o); }
+        r.off[i] = keep; hit = true;
+      }
+      // ramp back up to a big road's deck if one of the ends really is raised
+      for (let i = 1; i < r.n; i++) { const L = r.cum[i] - r.cum[i - 1], m = Math.abs(r.off[i - 1]) - L * .1; if (m > Math.abs(r.off[i])) r.off[i] = m * Math.sign(r.off[i - 1]); }
+      for (let i = r.n - 2; i >= 0; i--) { const L = r.cum[i + 1] - r.cum[i], m = Math.abs(r.off[i + 1]) - L * .1; if (m > Math.abs(r.off[i])) r.off[i] = m * Math.sign(r.off[i + 1]); }
+      if (hit) { r.bridge = false; n++; }
+    }
+    return n;
+  }
+
+  // ---- lazily built street furniture, 120 m cells, the same every visit
+  _seed() {
+    const half = this.city.half, G = this.G = Math.ceil(2 * half / CELL), id = (x, z) => clamp((z + half) / CELL | 0, 0, G - 1) * G + clamp((x + half) / CELL | 0, 0, G - 1);
+    this.cellId = id; this._segs = new Map();
+    for (const r of this.roads) for (let i = 0; i < r.n - 1; i++) { const c = id((r.pts[i * 2] + r.pts[i * 2 + 2]) / 2, (r.pts[i * 2 + 1] + r.pts[i * 2 + 3]) / 2); let l = this._segs.get(c); if (!l) this._segs.set(c, l = []); l.push(r.id * 65536 + i); }
+    const T = this.city.trees, n = T.length / 3, count = new Uint32Array(G * G + 1), at = new Uint32Array(n);
+    for (let i = 0; i < n; i++) count[(at[i] = id(T[i * 3] * .2, T[i * 3 + 1] * .2)) + 1]++;
+    for (let i = 0; i < G * G; i++) count[i + 1] += count[i];
+    const items = new Uint32Array(n), p = count.slice(); for (let i = 0; i < n; i++) items[p[at[i]]++] = i; this._trees = { count, items };
+    this._pillars = new Map();
+    for (const m of this.city.metro) { // same spacing as the engine's own pillars
+      if (m.u) continue; const p = m.p, out = [[p[0], p[1]]]; let gap = 20;
+      for (let i = 1; i < p.length / 2; i++) { const a = [p[i * 2 - 2], p[i * 2 - 1]], k = Math.ceil(Math.hypot(p[i * 2] - a[0], p[i * 2 + 1] - a[1]) / 14); for (let j = 1; j <= k; j++) out.push([a[0] + (p[i * 2] - a[0]) * j / k, a[1] + (p[i * 2 + 1] - a[1]) * j / k]); }
+      out.forEach((q, i) => { if (!i) return; if ((gap += Math.hypot(q[0] - out[i - 1][0], q[1] - out[i - 1][1])) > 28) { gap = 0; if (Math.abs(q[0]) > half || Math.abs(q[1]) > half) return; const c = id(q[0], q[1]); let l = this._pillars.get(c); if (!l) this._pillars.set(c, l = []); l.push(q); } });
+    }
+  }
+  clear(x, z, r, y) { return !this.city.collide(x, z, r, y); }
+  cell(id) {
+    let c = this.cells.get(id); if (c) return c;
+    c = { id, bumps: [], solids: [], parked: [], lamps: [], cows: [], stalls: [], barricades: [], boards: [], heaps: [], people: [], dogs: [], potholes: [] }; this.cells.set(id, c);
+    const city = this.city, solid = (o) => { c.solids.push(o); return o; };
+    const { count, items } = this._trees; for (let k = count[id]; k < count[id + 1]; k++) { const i = items[k] * 3, x = city.trees[i] * .2, z = city.trees[i + 1] * .2, g = city.ground(x, z); solid({ kind: 'tree', x, z, r: city.trees[i + 2] === 1 ? .22 : .32, y0: g - 1, y1: g + 4 }); }
+    for (const [x, z] of this._pillars.get(id) || []) { const g = city.ground(x, z); if (city.surface(x, z, g + 2).kind !== 'under') solid({ kind: 'pillar', x, z, r: 1.0, y0: g - 1, y1: g + 11 }); }
+    let lastBoard = false;
+    for (const v of this._segs.get(id) || []) {
+      const r = this.roads[Math.floor(v / 65536)], i = v % 65536, x0 = r.pts[i * 2], z0 = r.pts[i * 2 + 1], dx = r.pts[i * 2 + 2] - x0, dz = r.pts[i * 2 + 3] - z0, L = Math.hypot(dx, dz); if (L < 2) continue;
+      const ux = dx / L, uz = dz / L, nx = -uz, nz = ux, w = r.width / 2, q = n => rnd(r.id, i, n), flat = Math.max(Math.abs(r.off[i]), Math.abs(r.off[i + 1])) < .05;
+      const at = (t, side) => ({ x: x0 + dx * t + nx * side, z: z0 + dz * t + nz * side }), yaw = Math.atan2(-ux, -uz);
+      const s0 = r.cum[i], s1 = r.cum[i + 1], every = (step, phase, fn) => { for (let s = Math.ceil((s0 - phase) / step) * step + phase; s < s1; s += step) fn((s - s0) / L, Math.round((s - phase) / step)); };
+      const land = city.landAt(x0, z0);
+      // lamp posts on the bigger roads, flyovers too
+      if (r.rank <= 4 && !r.tunnel && r.off[i] > -.3) every(r.rank < 2 ? 38 : 34, 17, (t, k) => { const side = r.oneway ? 1 : (k & 1 ? 1 : -1), p = at(t, side * (w + (r.off[i] > .5 ? -.1 : .7))), o = r.off[i] + (r.off[i + 1] - r.off[i]) * t; if (this._onRoad(p.x, p.z, r, .2)) return; const y = o > .3 ? city.roadY(r, i, t, p.x, p.z) : city.ground(p.x, p.z); c.lamps.push({ x: p.x, y, z: p.z, yaw: Math.atan2(nx * -side, nz * -side), h: r.rank < 2 ? 10.5 : 8.2 }); if (o < .5) solid({ kind: 'lamp', x: p.x, z: p.z, r: .16, y0: y - 1, y1: y + 8 }); });
+      if (!flat || r.tunnel) continue;
+      const nearEnd = Math.min(s0, r.length - s1);
+      // speed breakers
+      if (r.rank >= 3 && r.rank <= 7 && r.length > 70 && nearEnd > 14) every(r.rank === 3 ? 420 : r.rank === 4 ? 230 : 135, 40 + q(1) * 0 + rnd(r.id, 9) * 60, (t, k) => {
+        if (rnd(r.id, k, 21) > .72) return; const p = at(t, 0); c.bumps.push({ kind: 'breaker', x: p.x, z: p.z, ux, uz, w: r.width, h: .13, len: .62, y: city.roadY(r, i, t, p.x, p.z), yaw, road: r, painted: rnd(r.id, k, 22) < .6 });
+        if (rnd(r.id, k, 23) < .1) c.barricades.push({ ...at(Math.min(1, t + 10 / L), w * .45), yaw, r: .9 }, { ...at(Math.max(0, t - 10 / L), -w * .45), yaw, r: .9 });
+      });
+      // parked cars, both sides, half on the road, as nature intended
+      if ((r.rank === 6 || r.rank === 7 || r.rank === 5) && r.length > 45 && nearEnd > 9 && land !== LAND.WOOD && land !== LAND.BARE) every(7.4, 3, (t, k) => {
+        for (const side of [1, -1]) { if (rnd(r.id, k, side + 40) > (r.width > 5.5 ? .34 : .14)) continue; const d = w + (r.width > 5.5 ? .55 : .9), p = at(t, side * d); if (this._onRoad(p.x, p.z, r, .9) || !this.clear(p.x, p.z, 1.15, 0)) continue; c.parked.push({ x: p.x, z: p.z, yaw: yaw + (side > 0 ? 0 : Math.PI) + (rnd(k, r.id, 5) - .5) * .12, type: rnd(r.id, k, side + 50), tint: rnd(r.id, k, side + 60), id: r.id * 1e5 + k * 2 + (side > 0 ? 1 : 0) }); }
+      });
+      // cows own the middle of everything
+      if (r.rank >= 2 && r.rank <= 7 && nearEnd > 6) every(r.rank <= 4 ? 260 : 330, 60 + rnd(r.id, 3) * 150, (t, k) => {
+        if (rnd(r.id, k, 71) > .5) return; const n = 1 + Math.floor(rnd(r.id, k, 72) ** 2 * 4); for (let j = 0; j < n; j++) { const p = at(clamp(t + (rnd(r.id, k, 73 + j) - .5) * 9 / L, 0, 1), (rnd(r.id, k, 80 + j) - .5) * r.width * (j ? 1.4 : .9)); if (!this.clear(p.x, p.z, 1.2, 0)) continue; c.cows.push({ x: p.x, z: p.z, yaw: rnd(r.id, k, 90 + j) * 6.3, sit: rnd(r.id, k, 95 + j) < .45, tint: rnd(r.id, k, 99 + j) }); }
+      });
+      // tea stall or fruit cart on the shoulder, with its regulars
+      if (r.rank >= 2 && r.rank <= 6 && nearEnd > 4) every(r.rank <= 4 ? 170 : 380, 25 + rnd(r.id, 4) * 100, (t, k) => {
+        if (rnd(r.id, k, 31) > .55) return; const side = rnd(r.id, k, 32) < .5 ? 1 : -1, p = at(t, side * (w + 2.3)); if (this._onRoad(p.x, p.z, r, 1.4) || !this.clear(p.x, p.z, 1.7, 0)) return;
+        const chai = rnd(r.id, k, 33) < .55, face = Math.atan2(-nx * side, -nz * side) + Math.PI; c.stalls.push({ x: p.x, z: p.z, yaw: face, chai, id: r.id * 1e3 + k }); solid({ kind: chai ? 'stall' : 'cart', x: p.x, z: p.z, r: 1.05, y0: city.ground(p.x, p.z) - 1, y1: city.ground(p.x, p.z) + 2.4, ref: c.stalls.at(-1) });
+        const n = 2 + Math.floor(rnd(r.id, k, 34) * 3); for (let j = 0; j < n; j++) { const a = j * 1.9 + rnd(r.id, k, 35), m = 1.9 + rnd(k, j, 36) * .7; const h = { x: p.x + nx * side * Math.abs(Math.cos(a)) * m * .6 + ux * Math.sin(a) * m, z: p.z + nz * side * Math.abs(Math.cos(a)) * m * .6 + uz * Math.sin(a) * m }; c.people.push({ ...h, yaw: Math.atan2(h.x - p.x, h.z - p.z), tint: rnd(r.id, k, 37 + j) }); }
+      });
+      if (r.rank >= 3 && r.rank <= 7 && nearEnd > 6) every(210, 70 + rnd(r.id, 6) * 100, (t, k) => { if (rnd(r.id, k, 61) > .5) return; const p = at(t, (rnd(r.id, k, 62) < .5 ? -1 : 1) * (w + .5)); c.dogs.push({ x: p.x, z: p.z, yaw: rnd(k, r.id, 63) * 6.3, tint: rnd(k, r.id, 64) }); });
+      if (r.rank >= 5 && r.rank <= 7) every(60, 13, (t, k) => { if (rnd(r.id, k, 65) > .4) return; const p = at(t, (rnd(r.id, k, 66) - .5) * r.width * .7); c.potholes.push({ x: p.x, z: p.z, r: .55 + rnd(k, r.id, 67) * .6, y: city.roadY(r, i, t, p.x, p.z), a: rnd(k, r.id, 68) * 6 }); });
+      // hoardings
+      if (r.rank <= 3 && !lastBoard) every(r.rank < 2 ? 300 : 380, 90 + rnd(r.id, 7) * 120, (t, k) => {
+        const side = r.oneway ? -1 : (rnd(r.id, k, 44) < .5 ? 1 : -1); for (const d of [w + 7.5, w + 11, w + 5]) { const p = at(t, side * d); if (this._onRoad(p.x, p.z, null, 5.2) || !this.clear(p.x, p.z, 5.5, 0)) continue; lastBoard = true; c.boards.push({ x: p.x, z: p.z, yaw: Math.atan2(-ux, -uz) + (side < 0 ? 0 : Math.PI) + side * -.0 + (side < 0 ? -.38 : -.38), text: Math.floor(rnd(r.id, k, 45) * 1e6) }); solid({ kind: 'pole', x: p.x, z: p.z, r: .35, y0: city.ground(p.x, p.z) - 1, y1: city.ground(p.x, p.z) + 11 }); return; }
+      });
+      // heaps of construction rubble: officially a nuisance, unofficially a ramp
+      if (r.rank >= 3 && r.rank <= 14 && nearEnd > 10) every(r.cls === 'track' ? 150 : 520, 50 + rnd(r.id, 8) * 100, (t, k) => {
+        if (rnd(r.id, k, 51) > .5) return; const p = at(t, (r.cls === 'track' ? .1 : 1) * (rnd(r.id, k, 52) < .5 ? -1 : 1) * (w + 2.2)); if (r.cls !== 'track' && (this._onRoad(p.x, p.z, r, 1) || !this.clear(p.x, p.z, 4.2, 0))) return; if (!this.clear(p.x, p.z, 2.6, 0)) return;
+        c.bumps.push({ kind: 'heap', x: p.x, z: p.z, ux, uz, w: 3.6, h: 1.05, len: 4.2, yaw, y: city.ground(p.x, p.z) });
+      });
+    }
+    for (const b of c.barricades) solid({ kind: 'barricade', x: b.x, z: b.z, r: b.r, y0: city.ground(b.x, b.z) - 1, y1: city.ground(b.x, b.z) + 1.4, ref: b });
+    this._piers(c, id); return c;
+  }
+  _onRoad(x, z, not, pad) { let hit = false; this.city._eachSeg(x, z, pad + 9, (r, i, t, d) => { if (r !== not && d < r.width / 2 + pad) hit = true; }); return hit; }
+  // Flyover piers live only in the engine's concrete mesh, so read them back from it once that chunk exists.
+  _piers(c, id) {
+    const half = this.city.half, x0 = (id % this.G) * CELL - half, z0 = Math.floor(id / this.G) * CELL - half, chunks = this.city._chunks; if (!chunks) { c.pending = true; return; }
+    const S = this.city.meta.chunk; let missing = false;
+    for (const X of new Set([Math.floor((x0 + half) / S), Math.floor((x0 + CELL - 1 + half) / S)])) for (const Z of new Set([Math.floor((z0 + half) / S), Math.floor((z0 + CELL - 1 + half) / S)])) {
+      const k = chunks.get(Z * 64 + X); if (!k) continue; if (!k.group) { missing = true; continue; }
+      for (const p of k.piers ||= piersOf(k, this.city)) if (p.x >= x0 && p.x < x0 + CELL && p.z >= z0 && p.z < z0 + CELL && !c.solids.some(s => s.kind === 'pier' && Math.hypot(s.x - p.x, s.z - p.z) < .5)) c.solids.push({ kind: 'pier', x: p.x, z: p.z, r: p.r, y0: p.y0, y1: p.y1 });
+    }
+    c.pending = missing;
+  }
+  around(x, z, rad, fn) {
+    const h = this.city.half, f = v => clamp((v + h) / CELL | 0, 0, this.G - 1);
+    for (let j = f(z - rad); j <= f(z + rad); j++) for (let i = f(x - rad); i <= f(x + rad); i++) { const c = this.cell(j * this.G + i); if (c.pending) this._piers(c, c.id); fn(c); }
+  }
+  /** Keep a short list of solids and bumps close to the car. */
+  focus(x, z) {
+    const n = this.near; if (Math.hypot(x - n.x, z - n.z) < 6) return n; n.x = x; n.z = z; n.solids.length = n.bumps.length = 0;
+    this.around(x, z, 16, c => { for (const s of c.solids) if (!s.gone && Math.abs(s.x - x) < 16 && Math.abs(s.z - z) < 16) n.solids.push(s); for (const b of c.bumps) if (Math.abs(b.x - x) < 22 && Math.abs(b.z - z) < 22) n.bumps.push(b); }); return n;
+  }
+
+  // ---- what a wheel rests on
+  /** Highest surface no more than 0.55 m above h, plus speed breakers and grit. null if there is only a wall here. */
+  floor(x, z, h, out) {
+    const s = this.city.surface(x, z, h - .75); if (s.y > h + .8 && !(s.kind === 'ground' && s.y < h + 2.2)) return null;
+    let y = s.y; const road = s.road, soft = s.kind === 'ground' || (road && road.rank === 14);
+    if (soft) y += (Math.sin(x * 1.9 + z * .7) + Math.sin(z * 2.3 - x * 1.1)) * .016; else if (road && road.rank > 4) y += Math.sin(x * 1.3 + z * 1.7) * .007;
+    for (const b of this.near.bumps) {
+      const ex = x - b.x, ez = z - b.z, a = ex * b.ux + ez * b.uz; if (a > b.len || a < -b.len) continue; const l = Math.abs(ex * -b.uz + ez * b.ux); if (l > b.w / 2 + .1 || Math.abs(b.y - s.y) > 1.6) continue;
+      if (b.kind === 'breaker') y += b.h * (.5 + .5 * Math.cos(Math.PI * a / b.len)); else { const e = Math.min(1, (b.w / 2 + .1 - l) / .7), q = Math.abs(a) / b.len; y = Math.max(y, b.y + b.h * Math.min(1, (1 - q) * 1.25) ** 1.15 * e); }
+    }
+    out.y = y; out.kind = s.kind; out.road = road; out.soft = soft; out.edge = s.edge; return out;
+  }
+  /** Is there a retaining wall, ramp side or parapet at this point for a body whose floor is at h? */
+  walled(x, z, h, from) {
+    const s = this.city.surface(x, z, h + 1.9);
+    if (s.y > h + .62) return s.kind === 'ground' ? from === 'under' : true;
+    return from === 'bridge' && s.y < h - 1.05;
+  }
+}
+
+function piersOf(chunk, city) {
+  const out = [];
+  try {
+    for (const m of chunk.group.children) { // tall upright faces that start at ground level
+      if (m.material !== city.materials.concrete) continue; const p = m.geometry.attributes.position, hit = [];
+      for (let k = 0; k + 3 < p.count; k += 4) { const x = p.getX(k), z = p.getZ(k), y0 = p.getY(k), y1 = p.getY(k + 1); if (Math.abs(p.getX(k + 1) - x) + Math.abs(p.getZ(k + 1) - z) > .02 || y1 - y0 < 2.2) continue; const X = x + chunk.x, Z = z + chunk.z; if (y1 < city.ground(X, Z) + 1.8) continue; hit.push([X, Z, y0, y1]); }
+      for (const [x, z, y0, y1] of hit) { const o = out.find(o => Math.hypot(o.x0 - x, o.z0 - z) < 5); if (o) { o.sx += x; o.sz += z; o.n++; } else out.push({ x0: x, z0: z, sx: x, sz: z, n: 1, y0, y1 }); }
+    }
+  } catch { /* the engine changed its mesh layout: piers just stop being solid */ }
+  return out.map(o => ({ x: o.sx / o.n, z: o.sz / o.n, r: 1.1, y0: o.y0, y1: o.y1 }));
+}
+
+/** Follows the road graph. Used by the robot driver and by "drive for me". */
+export class Route {
+  constructor(world, r, i, dir, pick) { this.w = world; this.pick = pick; this.pts = []; this.segs = []; this.head = { r, i, dir }; this.k = 0; this.t = 0; this._push(); this.extend(); }
+  _push() { const { r, i, dir } = this.head; this.pts.push({ x: r.pts[i * 2], z: r.pts[i * 2 + 1], r, i, dir }); }
+  extend() {
+    while (this.pts.length - this.k < 40 && !this.done) {
+      const h = this.head, ex = this.w.exits(h.r, h.i, h.dir); const opts = ex.filter(e => { const q = e.i + e.dir, a = this.pts.at(-2); return !a || Math.hypot(e.r.pts[q * 2] - a.x, e.r.pts[q * 2 + 1] - a.z) > .5; });
+      const e = this.pick(opts, h, this) || null; if (!e) { this.done = true; return; } this.pts.at(-1).out = e; this.head = { r: e.r, i: e.i + e.dir, dir: e.dir }; this._push();
+    }
+  }
+}
