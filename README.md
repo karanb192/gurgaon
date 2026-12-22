@@ -1,0 +1,44 @@
+# Gurgaon in 3D
+
+Three browser games on the real map of Gurgaon, India. You do not install anything. The map covers 12 km by 12 km, with the real roads, flyovers and underpasses and about 135,000 buildings.
+
+![The front page: three highway boards over NH48](og.jpg)
+
+| Game | What you do |
+|---|---|
+| Thar | Drive a 4x4 anywhere in the city. Bad driving earns points and good driving costs them, until the police catch up. |
+| Baarish | Watch a storm flood nine underpasses. Then spend ₹50 crore to keep them open. |
+| Cheel | Glide as a black kite on the hot air above the towers. Steal lunch for two chicks. |
+
+All three games work with a keyboard, a mouse or a touch screen. They need a browser with WebGL 2.
+
+The address will be [gurgaon.aidojo.si](https://gurgaon.aidojo.si/).
+
+## Run it on your computer
+
+The site is plain static files, so there is no build step.
+
+1. Start a web server in this folder: `python3 -m http.server 8000`
+2. Open `http://localhost:8000/`
+
+To host the site, copy the folder to any static web host. All paths are relative, so a subfolder works too.
+
+## What is real
+
+- Roads, building outlines, metro lines and place names come from open map data.
+- The land height comes from satellite elevation data, which is smoothed.
+- Most building heights are estimates.
+- About 30 landmarks are modelled by hand, and some of their shapes are guesses.
+- Baarish uses real water physics on that land. It is a toy, not a flood forecast.
+
+## Rebuild the map
+
+`tools/compile_city.py` turns the raw map data into the files in `city/`. [CONTRIBUTING.md](CONTRIBUTING.md) describes the shared engine and the rules for anything on screen.
+
+## Credits
+
+- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the Open Database License, and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/)
+- 3D engine: [three.js](https://threejs.org/), under the licence in `vendor/three.LICENSE`
+- Typefaces: Overpass, Mukta, Khand and Yatra One, under the licences beside each font
+
+This is a fan-made project. It has no link with any car maker, builder or government body.

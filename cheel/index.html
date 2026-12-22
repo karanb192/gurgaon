@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Cheel: be the black kite over Gurgaon</title>
+<meta name="description" content="A gliding game over the real map of Gurgaon. Ride the hot air off the towers, steal lunch from rooftops, mind the string.">
+<meta property="og:title" content="Cheel: be the black kite over Gurgaon">
+<meta property="og:description" content="Ride the hot air off the towers, steal lunch from rooftops, mind the string. Plays in the browser.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://gurgaon.aidojo.si/cheel/og.jpg">
+<meta property="og:url" content="https://gurgaon.aidojo.si/cheel/">
+<link rel="canonical" href="https://gurgaon.aidojo.si/cheel/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#d8246b">
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="title">
+<canvas id="view" aria-label="The city from the air"></canvas>
+<div id="veil" aria-hidden="true"></div>
+
+<main id="intro">
+  <h1><span lang="hi">चील</span><small>Cheel</small></h1>
+  <p class="pitch">You are a black kite, and the hot city holds you up.</p>
+  <button id="fly" disabled><svg viewBox="0 0 120 120" aria-hidden="true"><path fill="#d8246b" d="M60 2 118 60H2z"/><path fill="#f2b01e" d="M2 60h116L60 118z"/><path fill="none" stroke="#7a4a1c" stroke-width="2" d="M60 2v116M6 60Q60 -4 114 60"/></svg><span>Fly</span></button>
+  <p id="keys"></p>
+</main>
+
+<section id="hud" aria-hidden="true">
+  <div id="where"><b id="place"></b><span id="goal"></span></div>
+  <canvas id="gauge"></canvas>
+  <div id="marks"></div><i id="aim"></i>
+</section>
+<p id="hint" role="status"></p>
+<p id="shout" role="status"></p>
+<nav id="tools">
+  <button id="bSound" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path class="wave" d="M16 8q3 4 0 8M19 5q5 7 0 14"/></svg></button>
+  <button id="bView" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M2 12Q12 2 22 12 12 22 2 12z" fill="none"/><circle cx="12" cy="12" r="3.4"/></svg></button>
+  <button id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg></button>
+</nav>
+<div id="pads"><div id="stick"><i></i></div><button id="tDive">Dive</button><button id="tFlap">Flap</button></div>
+
+<dialog id="menu">
+  <h2>Resting on the wind</h2>
+  <div class="cols">
+    <div>
+      <button id="resume" class="main">Keep flying</button>
+      <fieldset><legend>Time of day</legend><div class="seg" id="hours"><button data-h="run">Let it pass</button><button data-h="8.2">Morning</button><button data-h="12.6">Noon</button><button data-h="17.5">Golden hour</button><button data-h="20.6">Night</button></div></fieldset>
+      <fieldset><legend>Take off from</legend><div class="seg" id="starts"></div></fieldset>
+      <fieldset><legend>Settings</legend>
+        <label><input type="checkbox" id="oSound" checked> Sound</label>
+        <label><input type="checkbox" id="oInvert"> Pull down to climb, like a pilot</label>
+        <label><input type="checkbox" id="oLow"> Lighter graphics (reloads the page)</label></fieldset>
+      <button id="photo">Look around</button> <button id="again">Forget my progress</button>
+    </div>
+    <div><dl id="how"></dl><p id="book"></p></div>
+  </div>
+</dialog>
+<p id="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Overture Maps Foundation. Most building heights are estimates.</p>
+<div id="load" role="progressbar" aria-label="Loading the city"><i id="bar"></i></div>
+<div id="fail" hidden><h2>The kite cannot take off</h2><p></p><a href="../">Back to the other games</a></div>
+<noscript><p style="position:fixed;inset:20vh 10vw">Cheel is a 3D browser game and needs JavaScript and WebGL2.</p></noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>

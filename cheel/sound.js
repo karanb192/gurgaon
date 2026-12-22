@@ -1,0 +1,32 @@
+// Every sound is made here from noise and a few oscillators. Silent until the first key, click or touch.
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+export class Sound {
+  constructor() { this.on = false; this.muted = false; this.beatAt = 0; }
+  start() {
+    if (this.ctx) { this.ctx.resume?.(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = this.ctx = new AC(), t = c.currentTime;
+    this.out = c.createGain(); this.out.gain.setValueAtTime(0, t); this.out.gain.linearRampToValueAtTime(this.muted ? 0 : .8, t + 1.2); const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; this.out.connect(comp).connect(c.destination);
+    const n = c.sampleRate * 4, B = this.noise = c.createBuffer(1, n, c.sampleRate), d = B.getChannelData(0); let b0 = 0, b1 = 0, b2 = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; b0 = .99765 * b0 + w * .099; b1 = .963 * b1 + w * .2965; b2 = .57 * b2 + w * 1.0527; d[i] = (b0 + b1 + b2 + w * .1848) * .22; } for (let i = 0; i < 4000; i++) { const k = i / 4000; d[i] = d[i] * k + d[n - 4000 + i] * (1 - k); }
+    const loop = (type, f, q, g = 0) => { const s = c.createBufferSource(); s.buffer = B; s.loop = true; s.loopEnd = 4 - 4000 / c.sampleRate; const F = c.createBiquadFilter(); F.type = type; F.frequency.value = f; F.Q.value = q; const G = c.createGain(); G.gain.value = g; s.connect(F).connect(G).connect(this.out); s.start(0, Math.random() * 3); return { F, G }; };
+    this.low = loop('lowpass', 260, .4); this.rush = loop('bandpass', 700, .7); this.hiss = loop('highpass', 3200, .3); this.city = loop('lowpass', 190, .6); this.air = loop('bandpass', 420, 2.2);
+    const L = this.lift = c.createGain(); L.gain.value = 0; L.connect(this.out); this.tone = [196, 294, 392].map((f, i) => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = c.createGain(); g.gain.value = [.5, .3, .14][i]; o.connect(g).connect(L); o.start(); return o; }); this.on = true; // a soft chord that opens as the air starts to rise
+    this.horn = t + 4;
+  }
+  mute(m) { this.muted = m; if (this.ctx) this.out.gain.setTargetAtTime(m ? 0 : .8, this.ctx.currentTime, .08); }
+  _burst(f0, f1, dur, vol, type = 'bandpass', q = 1, at = 0) { if (!this.on || this.muted) return; const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(); s.buffer = this.noise; const F = c.createBiquadFilter(); F.type = type; F.Q.value = q; F.frequency.setValueAtTime(f0, t); F.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + dur * .25); g.gain.exponentialRampToValueAtTime(.0005, t + dur); s.connect(F).connect(g).connect(this.out); s.start(t, Math.random() * 3); s.stop(t + dur + .05); }
+  _voice(notes, vol, type = 'sawtooth', f = 2600, q = 3) { if (!this.on || this.muted) return; const c = this.ctx, t = c.currentTime + .01, o = c.createOscillator(), g = c.createGain(), F = c.createBiquadFilter(); o.type = type; F.type = 'bandpass'; F.frequency.value = f; F.Q.value = q; g.gain.setValueAtTime(0, t); let end = 0; for (const [at, hz, v] of notes) { o.frequency[at ? 'exponentialRampToValueAtTime' : 'setValueAtTime'](hz, t + at); g.gain.linearRampToValueAtTime(v * vol, t + at + .012); end = at; } g.gain.linearRampToValueAtTime(0, t + end + .08); o.connect(F).connect(g).connect(this.out); o.start(t); o.stop(t + end + .12); }
+  /** The black kite's call: a thin falling whistle that breaks into a shiver. */
+  call(vol = .5, p = 1) { const n = [[0, 2500 * p, .2], [.1, 3150 * p, 1], [.42, 2350 * p, .9]]; for (let i = 0; i < 9; i++) { const t = .46 + i * .062; n.push([t, (i % 2 ? 2020 : 2520) * p * (1 - i * .012), i % 2 ? .25 : .75 - i * .05]); } n.push([1.08, 1900 * p, .05]); this._voice(n, vol * .5, 'triangle', 2600, .9); }
+  chick(vol = .3) { const p = 1.35 + Math.random() * .2; this._voice([[0, 2600 * p, .1], [.05, 3300 * p, 1], [.13, 2700 * p, .4], [.17, 3300 * p, .9], [.27, 2500 * p, .2]], vol * .4, 'triangle', 3600, .8); }
+  caw(vol = .4) { for (const at of Math.random() > .5 ? [0, .32] : [0]) setTimeout(() => this._voice([[0, 520, .3], [.04, 640, 1], [.2, 560, .8], [.27, 430, .2]], vol * .9, 'sawtooth', 1300, 1.4), at * 1000); }
+  flap(k = 1) { this._burst(190, 520, .2, .5 * k, 'bandpass', .8); this._burst(900, 340, .16, .15 * k, 'bandpass', .7, .03); }
+  bump(s) { this._burst(320, 70, .22, clamp(s / 14, .2, .9), 'lowpass', .8); }
+  twang() { this._voice([[0, 1400, 1], [.05, 1900, .7], [.3, 700, .3], [.5, 500, .05]], .4, 'triangle', 1500, .6); this._burst(2600, 6000, .22, .35, 'highpass', .5); }
+  chime(kind = 0) { const S = [[523, 659, 784], [392, 523, 659, 784, 1047], [659, 523]][kind]; S.forEach((f, i) => setTimeout(() => this._voice([[0, f, .6], [.03, f, 1], [.5, f, .15]], .16, 'sine', f, .3), i * 95)); }
+  update(dt, f, h, sky, near) {
+    if (!this.on) return; const c = this.ctx, t = c.currentTime, s = (p, v, k = .08) => p.setTargetAtTime(v, t, k), V = f.V, u = clamp(V / 40, 0, 1.2), sit = f.perched ? 1 : 0;
+    s(this.low.G.gain, .04 + u * .30); s(this.low.F.frequency, 180 + V * 13); s(this.rush.G.gain, sit ? 0 : u * u * .85); s(this.rush.F.frequency, 420 + V * 34); s(this.hiss.G.gain, u * u * u * .20 + Math.abs(f.roll) * .008); const up = f.w.y || 0; s(this.air.G.gain, clamp(up * .06, 0, .22), .4); s(this.air.F.frequency, 340 + clamp(f.v.y, -4, 6) * 70, .3);
+    const climb = sit ? 0 : clamp((up - .5) / 3, 0, 1) * clamp(f.v.y * .8 + .3, 0, 1); s(this.lift.gain, climb * .045, .5); this.tone.forEach((o, i) => s(o.frequency, [196, 294, 392][i] * (1 + clamp(f.v.y, 0, 5) * .025), .4));
+    s(this.city.G.gain, .34 * Math.exp(-h / 90) * (1 - sky.night * .4), .3); if (f.flapping > .25 && !sit) { const per = 1 / (2.5 + .9 * (1 - clamp((V - 8.5) / 6, 0, 1))); this.beatAt += dt; if (this.beatAt > per) { this.beatAt = 0; this.flap(.75); } } else this.beatAt = 9;
+    if (t > this.horn) { this.horn = t + 1.5 + Math.random() * 6; const v = Math.exp(-h / 75) * (1 - sky.night * .6); if (v > .06) { const p = [392, 440, 349, 523][Math.random() * 4 | 0], two = Math.random() > .5; this._voice([[0, p, 1], [.12, p, 1], [.16, p, .02], [two ? .22 : .17, p, two ? 1 : 0], [two ? .5 : .18, p, two ? .9 : 0]], v * .12, 'square', 1100, .8); } if (near && Math.random() < .25) this.call(clamp(26 / near, 0, .35), .94 + Math.random() * .12); }
+  }
+}
