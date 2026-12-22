@@ -92,7 +92,7 @@ export class Dress {
 // ---- hoardings. All invented; any likeness to a real launch in Sector 107 is the market's fault.
 const ADS = [
   ['#0f3d5c', '#ffd23f', 'READY TO MOVE IN', 'since 2009', 'Skyline Something Heights, Sector 107'], ['#b3231d', '#fff6e0', 'MOMOS', 'Steam or fried. No third option.', 'Next left, then ask anyone'],
-  ['#f2c230', '#1b1b1b', '5 MINUTES FROM EVERYTHING*', '', '*measured at 4 am'], ['#1d6b46', '#ffffff', 'गाय को रास्ता दें', 'She was here first', 'Issued in the public interest, by the cow'],
+  ['#f2c230', '#1b1b1b', '5 MINUTES FROM EVERYTHING*', '', '*measured at 4 am'], ['#1d6b46', '#ffffff', 'आगे गड्ढा है', 'उसके बाद सड़क है', 'Pothole ahead. Road after that.'],
   ['#e8e2d2', '#1d3557', '3 BHK FROM ₹4.9 CR', 'Parking from ₹4.9 cr', 'Lift included on select floors'], ['#5a2a6b', '#ffe08a', 'GYM', 'First month free. Nobody has seen month two.', ''],
   ['#ffffff', '#c2271f', 'THIS HOARDING', 'is available', 'It has been available since March'], ['#14213d', '#fca311', 'COACHING', 'for people who coach coaches', 'Batch 14 starts Monday'],
   ['#c65f1a', '#fff3d6', 'धीरे चलें', 'घर पर चाय ठंडी नहीं होगी', 'Drive slowly. The chai can wait.'], ['#2a7f86', '#ffffff', 'WATER TANKER', 'in 10 minutes. Or tomorrow.', 'Sweet water, strong opinions'],

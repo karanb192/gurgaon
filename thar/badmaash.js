@@ -32,13 +32,15 @@ export class Badmaash {
     let k = 1; RANKS.forEach(([n], i) => { if (this.score >= n) k = i; }); if (k > this.rank) { this.rank = k; if (k > 1) { this.say(RANKS[k][1], 'big'); this.snd.chime(1, 4); } } return p;
   }
   /** One offence, once. */
-  hit(id, raw, line) { if (!this.on) return; const p = this._gain(id, raw, 1); this._feed(id + this.t, p, line || OFFENCES[id][0]); this.snd.tick?.(this.mult); }
+  hit(id, raw, line) { if (!this.on) return; const p = this._gain(id, raw, 1); this.game._feel('rule', 1); this._feed(id + this.t, p, line || OFFENCES[id][0]); this.snd.tick?.(this.mult); }
   /** An offence that keeps going: one line in the feed that counts up. */
-  flow(id, rate, dt, line) { if (!this.on) return; let r = this.runs[id]; if (!r || this.t - r.t > 2) { r = this.runs[id] = { p: 0, key: id + this.t }; this.recent.set(id, this.t); (this.rows[id] ||= { n: 0, p: 0 }).n++; if (SAY[id] && this._once('say' + id, 25)) this.say(pick(SAY[id]), 'plain'); } r.t = this.t; r.p += this._gain(id, rate * dt, 0); if (r.p > 5) this._feed(r.key, r.p, line || OFFENCES[id][0]); }
+  flow(id, rate, dt, line) { if (!this.on) return; let r = this.runs[id]; if (!r || this.t - r.t > 2) { r = this.runs[id] = { p: 0, key: id + this.t }; this.recent.set(id, this.t); (this.rows[id] ||= { n: 0, p: 0 }).n++; this.game._feel('rule', 1); if (SAY[id] && this._once('say' + id, 25)) this.say(pick(SAY[id]), 'plain'); } r.t = this.t; r.p += this._gain(id, rate * dt, 0); if (r.p > 5) this._feed(r.key, r.p, line || OFFENCES[id][0]); }
   /** Good manners. Points off, and the combo is gone. */
   good(id, pts, line) { if (!this.on) return; this.score -= pts; this.recent.clear(); this.runs = {}; const r = this.rows['-' + id] ||= { n: 0, p: 0 }; r.n++; r.p -= pts; this.heat = Math.max(0, this.heat - .25); this._feed('-' + id + this.t, -pts, { redstop: 'Stopped at red', decent: 'Decent driving', way: 'Gave way', signal: 'Used an indicator', cam: 'Under the limit' }[id]); this.say(line || pick(SAY[id]), 'plain'); this.snd.chime(-1, 2); }
   /** Someone on foot had to jump. Never a joke at their cost. */
   person() { if (!this.on || this.car.speed < 5 || !this._once('person', 3)) return; this.score -= 250; this.recent.clear(); this.runs = {}; const r = this.rows['!person'] ||= { n: 0, p: 0 }; r.n++; r.p -= 250; this._feed('!' + this.t, -250, 'Too close to a person'); this.say(pick(SAY.person), 'plain'); this.snd.chime(-1, 3); }
+  /** Hitting a cow costs as much as scaring a person. No joke is made of it. */
+  cow() { if (!this.on) return; this.score -= 250; this.recent.clear(); this.runs = {}; const r = this.rows['!cow'] ||= { n: 0, p: 0 }; r.n++; r.p -= 250; this._feed('!c' + this.t, -250, 'Hit a cow'); this.snd.chime(-1, 3); }
   crash() { if (!this.on || !this._once('crash', 2)) return; if (this.mult > 1 || this.recent.size) this._feed('x' + this.t, 0, 'Crash. No points, combo gone'); this.recent.clear(); this.runs = {}; }
   _feed(key, p, text) { let f = this.feed.find(q => q.key === key); if (!f) { f = { key }; this.feed.unshift(f); if (this.feed.length > 5) this.feed.pop(); } f.p = p; f.text = text; f.t = this.t; }
 
@@ -68,7 +70,7 @@ export class Badmaash {
     if (sig) { const id = 's' + sig.q[0]; if (this.sigId === id && this.sigD > 9 && sig.d <= 9 && v > 4 && sig.red && this._once(id, 8)) { this.hit('red', 220, 'Jumped a red light'); if (this._once('sayred', 12)) this.say(pick(SAY.red), 'plain'); } this.sigId = id; this.sigD = sig.d; if (sig.red && v < .6 && sig.d > 7 && sig.d < 36) { this.redT = (this.redT || 0) + dt; if (this.redT > 1.8 && this._once('stop' + id, 40)) this.good('redstop', 200); } else this.redT = 0; } else this.sigId = null;
     // manners
     if (moving && kmh < (road && road.rank < 2 ? 78 : 58) && c.on !== 'ground' && this.t - this.lastBad > 5) { this.calm += dt; if (this.calm > 15) { this.calm = 0; this.good('decent', 100); } }
-    if (v < .8 && this.vpeak > 5 && this._once('look', .3)) { const near = (px, pz) => { const dx = px - c.x, dz = pz - c.z, fw = dx * f.x + dz * f.z; return fw > 2 && fw < 10 && Math.abs(dx * f.rx + dz * f.rz) < 2.4; }; if ((this.dress.cows.some(k => near(k.x, k.z)) || this.dress.walkers.some(p => near(p.x + p.ux * p.s + (p.dx || 0), p.z + p.uz * p.s + (p.dz || 0)))) && this._once('way', 20)) { this.vpeak = 0; this.good('way', 150); } }
+    if (v < .8 && this.vpeak > 5 && this._once('look', .3)) { const near = (px, pz) => { const dx = px - c.x, dz = pz - c.z, fw = dx * f.x + dz * f.z; return fw > 2 && fw < 10 && Math.abs(dx * f.rx + dz * f.rz) < 2.4; }; if ((this.dress.walkers.some(p => near(p.x + p.ux * p.s + (p.dx || 0), p.z + p.uz * p.s + (p.dz || 0)))) && this._once('way', 20)) { this.vpeak = 0; this.good('way', 150); } }
     if (this.t - this.lastBad > 9) this.heat = Math.max(0, this.heat - dt * (this.pcr ? .02 : .06)); if (this.t > this.nextJoke && v > 3 && !this.pcr) { this.nextJoke = this.t + 95 + Math.random() * 70; this.say(pick(SAY.emi), 'plain'); }
     this._police(dt);
   }
@@ -86,8 +88,8 @@ export class Badmaash {
 
   // ---- the slip
   report(caught) {
-    const rows = []; for (const id in OFFENCES) { const r = this.rows[id]; if (r && r.n) rows.push({ name: OFFENCES[id][0], n: r.n, p: Math.round(r.p), fine: OFFENCES[id][1] * Math.min(5, r.n) }); } for (const m in MODS) if (this.mods[m]) rows.push({ name: MODS[m][0], n: 1, p: 0, fine: MODS[m][1] }); rows.sort((a, b) => b.fine - a.fine); let manners = 0, mn = 0; for (const k in this.rows) if (k[0] === '-') { manners += this.rows[k].p; mn += this.rows[k].n; } const pp = this.rows['!person'];
-    return { caught, rows, score: Math.round(this.score), rank: rankOf(this.score), fine: rows.reduce((a, r) => a + r.fine, 0), manners: Math.round(manners), mn, people: pp ? pp.n : 0, plate: this.mods.plate ? 'SYSTEM' : 'HR 26 THAR', papa: this.papa, best: Math.max(this.best, Math.round(this.score)), record: this.score > this.best && this.score > 0 };
+    const rows = []; for (const id in OFFENCES) { const r = this.rows[id]; if (r && r.n) rows.push({ name: OFFENCES[id][0], n: r.n, p: Math.round(r.p), fine: OFFENCES[id][1] * Math.min(5, r.n) }); } for (const m in MODS) if (this.mods[m]) rows.push({ name: MODS[m][0], n: 1, p: 0, fine: MODS[m][1] }); rows.sort((a, b) => b.fine - a.fine); let manners = 0, mn = 0; for (const k in this.rows) if (k[0] === '-') { manners += this.rows[k].p; mn += this.rows[k].n; } const pp = this.rows['!person'], cw = this.rows['!cow'];
+    return { caught, rows, score: Math.round(this.score), rank: rankOf(this.score), fine: rows.reduce((a, r) => a + r.fine, 0), manners: Math.round(manners), mn, people: pp ? pp.n : 0, cows: cw ? cw.n : 0, plate: this.mods.plate ? 'SYSTEM' : 'HR 26 THAR', papa: this.papa, best: Math.max(this.best, Math.round(this.score)), record: this.score > this.best && this.score > 0 };
   }
   /** Papa may pick up. Once per slip. */
   callPapa(r) { this.papa = r.papa = true; const ok = Math.random() < .5; r.fine = Math.round(r.fine * (ok ? .25 : 2)); r.papaSaid = ok ? '“Haan, that is my son. How much?” Fine cut to a quarter.' : 'Papa: “I do not know him.” Fine doubled.'; return r; }

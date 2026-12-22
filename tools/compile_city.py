@@ -238,6 +238,7 @@ for k, a, p, n in zones:
     if n and n not in ('none', 'trial') and a > 5000: labels.append([n, round(sum(q[0] for q in p)/len(p)), round(sum(q[1] for q in p)/len(p)), 0, {1: 'housing', 2: 'commercial', 3: 'park', 5: 'golf', 6: 'water'}.get(k, 'zone')])
 KEEP = re.compile(r'\bmall\b|cyber ?hub|galleria|market|arcade|horizon center|gateway tower|downtown|signature tower|city centre|baza+r|mandir|milestone|club|iffco tower|infinity tower|baani square', re.I)
 labels = [l for l in labels if l[4] not in ('building', 'commercial', 'zone') or KEEP.search(l[0])]
+labels = [l for l in labels if not re.search(r'harijan', l[0], re.I)]  # a caste slur, not a name to print
 J = lambda n, o: json.dump(o, open(f'{OUT}/{n}.json', 'w'), separators=(',', ':'), ensure_ascii=False)
 J('roads', dict(classes=CLS, names=names, roads=out))
 J('city', dict(origin=[LAT0, LON0], mPerDeg=[MX, MZ], half=HALF, terrain=dict(n=N, cell=CELL, base=base, max=float(H.max())), unit=U, chunk=CH, chunks=idx,
