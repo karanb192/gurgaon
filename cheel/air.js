@@ -51,7 +51,9 @@ export class Air {
   _index(t) { const C = this.TG, f = v => Math.floor((v + this.half) / C); for (let j = f(t.z - 200); j <= f(t.z + 480); j++) for (let i = f(t.x - 200); i <= f(t.x + 480); i++) { const id = j * 256 + i; let l = this.tg.get(id); if (!l) this.tg.set(id, l = []); l.push(t); } }
   near(x, z) { return this.tg.get(Math.floor((z + this.half) / this.TG) * 256 + Math.floor((x + this.half) / this.TG)) || []; }
   /** How awake a thermal is now, 0..1. Each one breathes: it builds, holds for minutes, then lets go. */
-  life(t, now = this.t) { if (t.steady) return 1; const p = (now / t.period + t.phase) % 1; return sm(0, .12, p) * (1 - sm(.8, .93, p)); }
+  life(t, now = this.t) { if (t.steady) return 1; const p = (((now / t.period + t.phase) % 1) + 1) % 1; return sm(0, .12, p) * (1 - sm(.8, .93, p)); }
+  /** A thermal does not give up on a bird that is on its way to it or inside it: its clock waits. */
+  hold(x, y, z, dt) { for (const t of this.near(x, z)) { if (t.steady || y - t.y > t.top * .9) continue; const p = (((this.t / t.period + t.phase) % 1) + 1) % 1; if (p < .55 || p > .82) continue; const A = this.axis(t, Math.max(0, y - t.y), this._b ||= {}); if (Math.hypot(A.x - x, A.z - z) < 320) t.phase -= dt / t.period; } }
   /** Centre of a thermal at height h above its base: it leans with the wind. */
   axis(t, h, out = {}) { const l = Math.min(h, 900) * .3 / 2.23; out.x = t.x + this.wind.x * l; out.z = t.z + this.wind.z * l; return out; }
   _shape() { // terrain plus smeared building heights: the surface the wind has to climb over

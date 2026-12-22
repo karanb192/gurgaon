@@ -55,7 +55,7 @@ export class Traffic {
   update(dt, car, blocks, cam, instant) {
     this.t += dt; const W = this.w.city, L = this.list, R = this.range; this.ct -= dt; if (this.ct <= 0 || !this.cands.length) { this.ct = 1.6; this._candidates(car.x, car.z); }
     const want = Math.round(this.max * this.busy * (.25 + .75 * this.density)); if (instant) for (let i = 0; i < 400 && L.length < want; i++) this.spawn(car.x, car.z, 24); else for (let i = 0; i < 3 && L.length < want; i++) this.spawn(car.x, car.z, 80, cam);
-    const fc = car.fwd ? car.fwd() : { x: 0, z: -1 }; const me = { x: car.x, z: car.z, y: car.y, vx: car.vx, vz: car.vz, len: 4.1, wid: 1.9, me: true };
+    const me = { x: car.x, z: car.z, y: car.y, vx: car.vx, vz: car.vz, len: 4.1, wid: 1.9, me: true };
     for (let q = L.length - 1; q >= 0; q--) {
       const a = L[q], d = Math.hypot(a.x - car.x, a.z - car.z); a.d = d; let gone = d > R + 40 || a.end || Math.max(Math.abs(a.x), Math.abs(a.z)) > W.half - 30; if (a.still > 14 && d > 60) gone = true; if (gone && a.end && d < 120 && cam) { a.end = false; a.dir *= -1; a.i = clamp(a.i, a.dir > 0 ? 0 : 1, a.dir > 0 ? a.r.n - 2 : a.r.n - 1); if (a.r.oneway) a.wrong = !a.wrong; gone = false; a.u = 0; a.off = this._off(a); } if (gone) { L[q] = L.at(-1); L.pop(); continue; }
       const f0 = -Math.sin(a.yaw), f1 = -Math.cos(a.yaw);
@@ -78,7 +78,6 @@ export class Traffic {
       // horn: the national indicator
       a.honk -= dt; if (a.angry > 0) a.angry -= dt; if (d < 70) { if (lead && lead.me && a.v < 2.5 && a.honk < 9) { a.honk = 9 + this.rand() * 5; this.on('honk', a, 1); } else if (a.honk < 0) { a.honk = (lead ? 5 : 14) + this.rand() * 16; this.on('honk', a, 0); } if (a.angry > 2.5) { a.angry = 2.4; this.on('honk', a, 1); } if (a.wrong && d < 45 && !a.flashed) { a.flashed = 1; this.on('wrong', a); } }
     }
-    void fc;
   }
   _free(a, side, f0, f1, me) { const chk = b => { const dx = b.x - a.x, dz = b.z - a.z, fw = dx * f0 + dz * f1, sd = dx * -f1 + dz * f0; return fw > -a.len - 1 && fw < 9 + a.v && Math.abs(sd - side) < (a.wid + b.wid) / 2 + .2; }; for (const b of this.list) if (b !== a && Math.abs(b.x - a.x) < 30 && Math.abs(b.z - a.z) < 30 && chk(b)) return false; return !chk(me); }
   _height(a, dt, W) { const s = W.surface(a.x, a.z, a.y - .5), g = s.y; if (Math.abs(g - a.y) < 2.2) { const y0 = a.y; a.y += (g - a.y) * Math.min(1, dt * 14); const sp = Math.max(a.v, 1.5) * dt, p = clamp((a.y - y0) / sp, -.35, .35); a.pitch += (p - a.pitch) * Math.min(1, dt * 5); } else a.y += (g - a.y) * Math.min(1, dt * 3); }

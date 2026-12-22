@@ -8,6 +8,7 @@ import { Flight, G } from './flight.js';
 import { Kite } from './bird.js';
 import { Input } from './input.js';
 import { Rig } from './camera.js';
+import { Life } from './life.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const url = new URLSearchParams(location.search), touch = matchMedia('(pointer:coarse)').matches, small = Math.min(innerWidth, innerHeight) < 560;
@@ -26,9 +27,9 @@ async function boot() {
   try { const L = await import('../lib/landmarks.js'); L.addLandmarks(city, scene); } catch (e) { console.info('no landmarks yet'); }
   scene.add(city.build({ range: Q.range, treeRange: Q.tree, nearTrees: Q.near }));
   const air = new Air(city), solids = new Solids(city), sky = new Sky(scene, city, air, Q), f = new Flight(air, solids), input = new Input(), bird = new Kite(); scene.add(bird.group);
-  const rig = new Rig(cam, solids, city);
-  const S = { f, city, air, solids, sky, input, bird, rig, scene, cam, R, Q, t: 0, paused: false, playing: false, hour: 15.6 };
-  const home = air.add(1905, -3560, 4.4, 5); home.steady = true; S.home = home;
+  const rig = new Rig(cam, solids, city), life = new Life(scene, city, air, Q);
+  const S = { f, city, air, solids, sky, input, bird, rig, life, scene, cam, R, Q, t: 0, paused: false, playing: false, hour: 15.6 };
+  const home = air.add(1905, -3560, 4.4, 5); home.steady = true; S.home = life.first = home;
   f.put(home.x - 150, city.ground(home.x, home.z) + 190, home.z + 60, Math.atan2(150, 60), 12.5);
   sky.set(S.hour); sky.env(R);
   await city.warm(f.p.x, f.p.z, Q.name === 'high' ? 2200 : 1300, p => bar(.5 + p * .5));
@@ -44,6 +45,7 @@ async function boot() {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     if (!S.paused) { acc += dt; while (acc >= STEP) { tick(STEP); acc -= STEP; } }
     pose(acc / STEP); bird.update(S.paused ? 0 : dt, f, { stick: input.x }); rig.update(dt, f, bird.group, input, S);
+    life.update(S.paused ? 0 : dt, f, cam, sky, canvas.height);
     city.update(cam, 4); sky.update(cam, bird.group.position, Math.max(0, bird.group.position.y - city.ground(f.p.x, f.p.z)), S.t); R.render(scene, cam);
   };
   R.setAnimationLoop(frame);

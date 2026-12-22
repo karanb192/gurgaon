@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Thar: drive all of Gurgaon</title>
+<meta name="description" content="Drive an open 4x4 across the real map of Gurgaon in your browser: NH48, Cyber City, Golf Course Road, Sadar Bazar and the Aravallis. Mind the cows.">
+<meta property="og:title" content="Thar: drive all of Gurgaon">
+<meta property="og:description" content="The real roads, the real flyovers, and a cow in the fast lane. Find your own lane and drive it.">
+<meta name="theme-color" content="#0a6b3f">
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="thar.css">
+</head>
+<body class="loading">
+<canvas id="view" aria-label="The road ahead"></canvas>
+<div id="flash"></div>
+
+<section id="load"><div class="mile big"><span class="cap">NH 48</span><b id="loadn">100</b><i>km to go</i></div><p id="loadmsg">Getting the roads out</p></section>
+
+<section id="start" hidden>
+  <div class="board">
+    <span class="hi" lang="hi">थार</span>
+    <h1>All of Gurgaon.<br>One Thar.</h1>
+    <button id="go" class="go">Start driving</button>
+  </div>
+  <div class="find">
+    <label for="home">Or start from your own lane</label>
+    <div class="combo"><input id="home" type="text" autocomplete="off" spellcheck="false" placeholder="Sector, society, office or road" role="combobox" aria-expanded="false" aria-controls="homelist"><ul id="homelist" role="listbox"></ul></div>
+    <div class="quick" id="quick"></div>
+  </div>
+  <div class="paints" role="radiogroup" aria-label="Paint"></div>
+</section>
+<p id="credit">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>. Building heights are mostly estimates.</p>
+
+<section id="hud" hidden>
+  <div id="road"><b></b><span></span></div>
+  <div id="purse"><span id="money"></span><span id="found"></span></div>
+  <nav id="tools">
+    <button data-k="map" title="Map (M)"><svg viewBox="0 0 24 24"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3zm0 2.3 5 2.5v10.9l-5-2.5zM5 6.9l2.5-1v10.9l-2.5 1zm14 10.2-2.5 1V7.2l2.5-1z"/></svg><kbd>M</kbd></button>
+    <button data-k="cam" title="Camera (C)"><svg viewBox="0 0 24 24"><path d="M4 7h3l2-2.5h6L17 7h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 7zm8 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg><kbd>C</kbd></button>
+    <button data-k="time" title="Time of day (N)"><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1.5h2v3h-2zm0 18h2v3h-2zM1.5 11h3v2h-3zm18 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z"/></svg><kbd>N</kbd></button>
+    <button data-k="beat" title="Stereo (B)"><svg viewBox="0 0 24 24"><path d="M9 4v10.2A3.5 3.5 0 1 0 11 17V8l8-1.7v5.9A3.5 3.5 0 1 0 21 15V1.5z"/></svg><kbd>B</kbd></button>
+    <button data-k="mute" title="Sound (K)"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4.5v-15L7 9zm11.5-2v2.2a3.5 3.5 0 0 1 0 5.6V17a5.5 5.5 0 0 0 0-10z"/><path class="x" d="M3.5 2 2 3.5 20.5 22l1.5-1.5z"/></svg><kbd>K</kbd></button>
+    <button data-k="pause" title="Pause (Esc)"><svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zm7.5 0H18v16h-4.5z"/></svg><kbd>Esc</kbd></button>
+  </nav>
+  <div id="ride" hidden><b></b><q></q><div class="to"><span></span><time></time></div><div class="mood"><i></i></div><button id="drop">Drop them here</button></div>
+  <div id="chit" hidden><span></span><button aria-label="Clear route">Clear</button></div>
+  <canvas id="mini" width="400" height="400"></canvas>
+  <div id="speed" class="mile"><span class="cap" id="gear">1</span><b id="kmh">0</b><i>km/h</i></div>
+  <div id="hint"></div>
+  <div id="say" aria-live="polite"></div>
+  <div id="gantry"><div class="truss"></div><div class="plate"><span lang="hi"></span><b></b><i></i></div></div>
+  <div id="slip"></div>
+</section>
+
+<section id="touch" hidden>
+  <div id="steer"><svg viewBox="-50 -50 100 100"><circle r="42" fill="none" stroke-width="9"/><path d="M0 0v40M0 0l-37-17M0 0l37-17" fill="none" stroke-width="9"/><circle r="10"/></svg></div>
+  <button id="t-gas" aria-label="Accelerate"></button><button id="t-brake" aria-label="Brake"></button>
+  <button id="t-horn" class="r">Horn</button><button id="t-hand" class="r">Drift</button><button id="t-reset" class="r">Reset</button>
+</section>
+
+<section id="map" hidden>
+  <canvas id="big"></canvas>
+  <div class="find"><div class="combo"><input id="where" type="text" autocomplete="off" spellcheck="false" placeholder="Find a sector, society, office or road" role="combobox" aria-expanded="false" aria-controls="wherelist"><ul id="wherelist" role="listbox"></ul></div></div>
+  <div id="spot" hidden><b></b><span></span><div><button id="s-drive">Drive there</button><button id="s-jump">Jump there</button></div></div>
+  <button id="mapx" class="close">Back to driving</button>
+</section>
+
+<section id="menu" hidden>
+  <div class="sheet">
+    <h2>Pulled over</h2>
+    <button id="resume" class="go">Keep driving</button>
+    <div class="paints" role="radiogroup" aria-label="Paint"></div>
+    <label class="slide">Time of day <output id="clock"></output><input id="hour" type="range" min="0" max="23.9" step="0.1"></label>
+    <div class="sw"><button id="q-flow" aria-pressed="true">Clock runs</button><button id="q-busy" aria-pressed="true">Traffic</button><button id="q-low" aria-pressed="false">Lighter graphics</button></div>
+    <dl id="stats"></dl>
+    <table class="keys"><tbody>
+      <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows</td><td>Drive</td><td><kbd>Space</kbd></td><td>Handbrake</td></tr>
+      <tr><td><kbd>H</kbd></td><td>Horn</td><td><kbd>R</kbd></td><td>Back on the road</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Map and jump</td><td><kbd>C</kbd> <kbd>V</kbd></td><td>Camera, look back</td></tr>
+      <tr><td><kbd>N</kbd></td><td>Time of day</td><td><kbd>P</kbd></td><td>Hide everything</td></tr>
+      <tr><td><kbd>B</kbd></td><td>Stereo</td><td><kbd>K</kbd></td><td>Mute</td></tr></tbody></table>
+    <p class="foot"><button id="link">Copy a link to this spot</button><a href="../">All three games</a></p>
+  </div>
+</section>
+
+<section id="fail" hidden><div class="sheet"><h2></h2><p></p><p><a href="../">Back to the front page</a></p></div></section>
+<noscript><p style="position:fixed;inset:40% 10%;z-index:9">This game needs JavaScript switched on.</p></noscript>
+<script type="module">
+  const fail = (h, p) => { document.body.className = 'failed'; const f = document.getElementById('fail'); f.hidden = false; f.querySelector('h2').textContent = h; f.querySelector('p').textContent = p; };
+  window.__fail = fail;
+  let gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch { /* handled below */ }
+  if (!gl) fail('This browser cannot draw 3D', 'The game needs WebGL2 graphics. Try the latest Chrome, Edge, Firefox or Safari, and check that hardware acceleration is switched on.');
+  else { gl.getExtension('WEBGL_lose_context')?.loseContext(); import('./main.js').then(m => m.boot()).catch(e => { console.error(e); fail('The road is closed', 'Something did not load. Check your connection and reload the page.'); }); }
+</script>
+</body>
+</html>

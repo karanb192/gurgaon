@@ -146,7 +146,7 @@ export class World {
         const n = 2 + Math.floor(rnd(r.id, k, 34) * 3); for (let j = 0; j < n; j++) { const a = j * 1.9 + rnd(r.id, k, 35), m = 1.9 + rnd(k, j, 36) * .7; const h = { x: p.x + nx * side * Math.abs(Math.cos(a)) * m * .6 + ux * Math.sin(a) * m, z: p.z + nz * side * Math.abs(Math.cos(a)) * m * .6 + uz * Math.sin(a) * m }; c.people.push({ ...h, yaw: Math.atan2(h.x - p.x, h.z - p.z), tint: rnd(r.id, k, 37 + j) }); }
       });
       if (r.rank >= 3 && r.rank <= 7 && nearEnd > 6) every(210, 70 + rnd(r.id, 6) * 100, (t, k) => { if (rnd(r.id, k, 61) > .5) return; const p = at(t, (rnd(r.id, k, 62) < .5 ? -1 : 1) * (w + .5)); c.dogs.push({ x: p.x, z: p.z, yaw: rnd(k, r.id, 63) * 6.3, tint: rnd(k, r.id, 64) }); });
-      if (r.rank >= 5 && r.rank <= 7) every(60, 13, (t, k) => { if (rnd(r.id, k, 65) > .4) return; const p = at(t, (rnd(r.id, k, 66) - .5) * r.width * .7); c.potholes.push({ x: p.x, z: p.z, r: .55 + rnd(k, r.id, 67) * .6, y: city.roadY(r, i, t, p.x, p.z), a: rnd(k, r.id, 68) * 6 }); });
+      if (r.rank >= 5 && r.rank <= 7) every(60, 13, (t, k) => { if (rnd(r.id, k, 65) > .4) return; const p = at(t, (rnd(r.id, k, 66) - .5) * r.width * .7); c.potholes.push({ kind: 'hole', x: p.x, z: p.z, r: .55 + rnd(k, r.id, 67) * .6, y: city.roadY(r, i, t, p.x, p.z), a: rnd(k, r.id, 68) * 6 }); });
       // hoardings
       if (r.rank <= 3 && !lastBoard) every(r.rank < 2 ? 300 : 380, 90 + rnd(r.id, 7) * 120, (t, k) => {
         const side = r.oneway ? -1 : (rnd(r.id, k, 44) < .5 ? 1 : -1); for (const d of [w + 7.5, w + 11, w + 5]) { const p = at(t, side * d); if (this._onRoad(p.x, p.z, null, 5.2) || !this.clear(p.x, p.z, 5.5, 0)) continue; lastBoard = true; c.boards.push({ x: p.x, z: p.z, yaw: Math.atan2(-ux, -uz) + (side < 0 ? 0 : Math.PI) + side * -.0 + (side < 0 ? -.38 : -.38), text: Math.floor(rnd(r.id, k, 45) * 1e6) }); solid({ kind: 'pole', x: p.x, z: p.z, r: .35, y0: city.ground(p.x, p.z) - 1, y1: city.ground(p.x, p.z) + 11 }); return; }
@@ -178,7 +178,7 @@ export class World {
   /** Keep a short list of solids and bumps close to the car. */
   focus(x, z) {
     const n = this.near; if (Math.hypot(x - n.x, z - n.z) < 6) return n; n.x = x; n.z = z; n.solids.length = n.bumps.length = 0;
-    this.around(x, z, 16, c => { for (const s of c.solids) if (!s.gone && Math.abs(s.x - x) < 16 && Math.abs(s.z - z) < 16) n.solids.push(s); for (const b of c.bumps) if (Math.abs(b.x - x) < 22 && Math.abs(b.z - z) < 22) n.bumps.push(b); }); return n;
+    this.around(x, z, 16, c => { for (const s of c.solids) if (!s.gone && Math.abs(s.x - x) < 16 && Math.abs(s.z - z) < 16) n.solids.push(s); for (const b of c.bumps) if (Math.abs(b.x - x) < 22 && Math.abs(b.z - z) < 22) n.bumps.push(b); for (const b of c.potholes) if (Math.abs(b.x - x) < 18 && Math.abs(b.z - z) < 18) n.bumps.push(b); }); return n;
   }
 
   // ---- what a wheel rests on
@@ -188,7 +188,7 @@ export class World {
     let y = s.y; const road = s.road, soft = s.kind === 'ground' || (road && road.rank === 14);
     if (soft) y += (Math.sin(x * 1.9 + z * .7) + Math.sin(z * 2.3 - x * 1.1)) * .016; else if (road && road.rank > 4) y += Math.sin(x * 1.3 + z * 1.7) * .007;
     for (const b of this.near.bumps) {
-      const ex = x - b.x, ez = z - b.z, a = ex * b.ux + ez * b.uz; if (a > b.len || a < -b.len) continue; const l = Math.abs(ex * -b.uz + ez * b.ux); if (l > b.w / 2 + .1 || Math.abs(b.y - s.y) > 1.6) continue;
+      const ex = x - b.x, ez = z - b.z; if (b.kind === 'hole') { const q = (ex * ex + ez * ez) / (b.r * b.r); if (q < 1 && road && Math.abs(b.y - s.y) < .5) y -= .075 * (1 - q); continue; } const a = ex * b.ux + ez * b.uz; if (a > b.len || a < -b.len) continue; const l = Math.abs(ex * -b.uz + ez * b.ux); if (l > b.w / 2 + .1 || Math.abs(b.y - s.y) > 1.6) continue;
       if (b.kind === 'breaker') y += b.h * (.5 + .5 * Math.cos(Math.PI * a / b.len)); else { const e = Math.min(1, (b.w / 2 + .1 - l) / .7), q = Math.abs(a) / b.len; y = Math.max(y, b.y + b.h * Math.min(1, (1 - q) * 1.25) ** 1.15 * e); }
     }
     out.y = y; out.kind = s.kind; out.road = road; out.soft = soft; out.edge = s.edge; return out;

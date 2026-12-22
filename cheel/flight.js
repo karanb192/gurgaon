@@ -22,7 +22,7 @@ export class Flight {
     this.t += dt; this.events.length = 0; const { p, v } = this;
     if (this.stun > 0) this.stun -= dt; this.jam = Math.max(0, this.jam - dt * .12);
     if (this.perched) return this._perch(dt, input);
-    const a = this.air.at(p.x, p.y, p.z, this.w);
+    this.air.hold?.(p.x, p.y, p.z, dt); const a = this.air.at(p.x, p.y, p.z, this.w);
     let ax = v.x - a.x, ay = v.y - a.y, az = v.z - a.z, V = Math.hypot(ax, ay, az) || .001;
 
     // ---- the pilot: what the bird tries to do with this stick
