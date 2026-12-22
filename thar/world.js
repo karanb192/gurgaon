@@ -130,7 +130,7 @@ export class World {
   clear(x, z, r, y) { return !this.city.collide(x, z, r, y); }
   cell(id) {
     let c = this.cells.get(id); if (c) return c;
-    c = { id, bumps: [], solids: [], parked: [], lamps: [], cows: [], stalls: [], barricades: [], boards: [], heaps: [], people: [], walkers: [], poles: [], dogs: [], potholes: [] }; this.cells.set(id, c);
+    c = { id, bumps: [], solids: [], parked: [], lamps: [], cows: [], stalls: [], barricades: [], boards: [], heaps: [], people: [], walkers: [], poles: [], tubes: [], dogs: [], potholes: [] }; this.cells.set(id, c);
     const city = this.city, solid = (o) => { c.solids.push(o); return o; };
     const { count, items } = this._trees; for (let k = count[id]; k < count[id + 1]; k++) { const i = items[k] * 3, x = city.trees[i] * .2, z = city.trees[i + 1] * .2, g = city.ground(x, z); solid({ kind: 'tree', x, z, r: city.trees[i + 2] === 1 ? .22 : .32, y0: g - 1, y1: g + 4 }); }
     for (const [x, z] of this._pillars.get(id) || []) { const g = city.ground(x, z); if (city.surface(x, z, g + 2).kind !== 'under') solid({ kind: 'pillar', x, z, r: 1.0, y0: g - 1, y1: g + 11 }); }
@@ -144,6 +144,7 @@ export class World {
       // lamp posts on the bigger roads, flyovers too
       if (own && r.rank <= 4 && !r.tunnel && r.off[i] > -.3) every(r.rank < 2 ? 38 : 34, 17, (t, k) => { const side = r.oneway ? 1 : (k & 1 ? 1 : -1), p = at(t, side * (w + (r.off[i] > .5 ? -.1 : .7))), o = r.off[i] + (r.off[i + 1] - r.off[i]) * t; if (this._onRoad(p.x, p.z, r, .2)) return; const y = o > .3 ? city.roadY(r, i, t, p.x, p.z) : city.ground(p.x, p.z); c.lamps.push({ x: p.x, y, z: p.z, yaw: Math.atan2(nx * -side, nz * -side), h: r.rank < 2 ? 10.5 : 8.2 }); if (o < .5) solid({ kind: 'lamp', x: p.x, z: p.z, r: .16, y0: y - 1, y1: y + 8 }); });
       if (!own && r.rank <= 6 && flat && !r.tunnel) { const step = r.rank < 5 ? 32 : 40; every(step, step / 2, t => { const p = at(t, -(w + .75)); if (this._onRoad(p.x, p.z, r, .1)) return; const y = city.ground(p.x, p.z); solid({ kind: 'lamp', x: p.x, z: p.z, r: .12, y0: y - 1, y1: y + 8 }); }); }
+      if (r.tunnel) every(11, 5, t => { for (const q of w > 4 ? [-w * .5, w * .5] : [0]) { const p = at(t, q), y = city.ground(p.x, p.z) - .68; if (city.roadY(r, i, t, p.x, p.z) < y - 3.4) c.tubes.push({ x: p.x, y, z: p.z, yaw }); } });
       if (!flat || r.tunnel) continue;
       const nearEnd = Math.min(s0, r.length - s1);
       // speed breakers

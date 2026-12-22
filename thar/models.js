@@ -62,7 +62,7 @@ export function paintMaterial(uniforms, opts = {}) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=k==1?mix(.34,.9,du):k==4?.08:k==6?.22:k==2?.15:.78;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=k==4?.6:k==6?.9:k==1?.12:0.;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if(k==2)totalEmissiveRadiance+=vec3(1.,.93,.78)*vSt.y*(.6+uNight*3.);if(k==3)totalEmissiveRadiance+=vec3(1.,.05,.03)*(vSt.x*2.4+vSt.y*uNight*.9);if(k==5)totalEmissiveRadiance+=vec3(1.,.42,.03)*vSt.z*2.6;`);
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.68)*uNight*(.10+.12*max(vUp,0.));if(k==2)totalEmissiveRadiance+=vec3(1.,.93,.78)*vSt.y*(.6+uNight*3.);if(k==3)totalEmissiveRadiance+=vec3(1.,.05,.03)*(vSt.x*2.4+vSt.y*uNight*.9);if(k==5)totalEmissiveRadiance+=vec3(1.,.42,.03)*vSt.z*2.6;`);
   };
   m.customProgramCacheKey = () => 'thar-paint' + inst + !!opts.walk; return m;
 }

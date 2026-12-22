@@ -4,7 +4,7 @@ import { HALF, DX, N, cellOf } from './sim.js';
 import { TOOLS } from './plan.js';
 import { AIR, AIR_GLSL } from './sky.js';
 
-const S = 2048, SC = S / (2 * HALF), BLUE = '#2f8fe0', COL = { pump: '#ffd21f', nallah: '#5cc4ff', johad: '#4fd0c0', bund: '#e0a458', soak: '#8fdc5a' };
+const S = 2048, SC = S / (2 * HALF), BLUE = '#2f8fe0', COL = { pump: '#ffd21f', nallah: '#5cc4ff', johad: '#4fd0c0', bund: '#e0a458', soak: '#8fdc5a', hump: '#ffb03a' };
 
 export class Works {
   constructor(scene, city, sim, drains) {
@@ -14,7 +14,7 @@ export class Works {
     m.onBeforeCompile = function (s, r) { old.call(this, s, r); s.uniforms.uDig = { value: tex }; s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vDig;\nvoid main() {').replace('#include <project_vertex>', `#include <project_vertex>\nvDig=(modelMatrix*vec4(transformed,1.)).xz/${2 * HALF}.+.5;`); s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying vec2 vDig;uniform sampler2D uDig;\nvoid main() {\nif(texture2D(uDig,vDig).r>.5)discard;'); };
     m.needsUpdate = true;
     const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .9, side: THREE.DoubleSide, ...o });
-    this.mat = { concrete: M('#9a958a'), mud: M('#4f4636'), earth: M('#75603f'), grass: M('#4f7a2c', { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 }), stone: M('#a08a68'), pipe: M('#2f72b8', { roughness: .4 }), house: M('#d9b52c'), roof: M('#2c68a8') };
+    this.mat = { concrete: M('#9a958a'), mud: M('#4f4636'), earth: M('#75603f'), grass: M('#4f7a2c', { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 }), stone: M('#a08a68'), pipe: M('#2f72b8', { roughness: .4 }), house: M('#d9b52c'), roof: M('#2c68a8'), black: M('#1c1e1f'), yellow: M('#f0be1a') };
     this.drainPts = drains.map(d => this._dense(d, 10)); this.fixed = new THREE.Group(); scene.add(this.fixed); for (const p of this.drainPts) this._trough(this.fixed, p, 3.2, k => this.sim.bed0[k * 4]);
     this.group = new THREE.Group(); scene.add(this.group); this.lines = new THREE.Group(); scene.add(this.lines); this.ghost = new THREE.Group(); scene.add(this.ghost);
     this.uPx = { value: .001 }; this.draw([]);
@@ -53,6 +53,10 @@ export class Works {
       if (w.type === 'johad') { this._stamp(w.a, w.a, w.r); const f = w.floor; let r = w.r; this._ring(T, w.a, r + 7, (x, z) => g(x, z) - .1, r + 1.5, (x, z) => g(x, z) + 1.1, m.earth); this._ring(T, w.a, r + 1.5, (x, z) => g(x, z) + 1.1, r, (x, z) => g(x, z) + .5, m.stone); const n = 5; for (let i = 0; i < n; i++) { const q = i / n, q1 = (i + 1) / n, y = (x, z) => { const s = g(w.a[0] + (x - w.a[0]) / Math.hypot(x - w.a[0], z - w.a[1]) * w.r, w.a[1] + (z - w.a[1]) / Math.hypot(x - w.a[0], z - w.a[1]) * w.r) + .5; return s + (f - s) * q; }, yb = (x, z) => { const s = g(w.a[0] + (x - w.a[0]) / Math.hypot(x - w.a[0], z - w.a[1]) * w.r, w.a[1] + (z - w.a[1]) / Math.hypot(x - w.a[0], z - w.a[1]) * w.r) + .5; return s + (f - s) * q1; }; this._ring(T, w.a, r, y, r - .1, yb, m.stone); this._ring(T, w.a, r - .1, yb, r - 3.4, yb, m.stone); r -= 3.4; } this._ring(T, w.a, r, f, .1, f, m.mud); this._line(this.lines, this._circle(w.a, w.r), COL.johad, 4); }
       if (w.type === 'bund') { const pts = this._dense([w.a, w.b], 8); this._sweep(T, pts, (p, i, nx, nz) => { const c = Math.max(w.crest, g(p[0], p[1]) + .1), h = c - g(p[0], p[1]), s = 1.6 + h * 1.7; return [[-s, g(p[0] - nx * s, p[1] - nz * s) - .2], [-1.6, c], [1.6, c], [s, g(p[0] + nx * s, p[1] + nz * s) - .2]]; }, m.earth); this._line(this.lines, pts, COL.bund, 5); }
       if (w.type === 'soak') { const pos = [], ind = [], n = 26, h = w.r * 2 / n, id = new Map(); let v = 0; const at = (i, j) => { const q = i * 99 + j; if (id.has(q)) return id.get(q); const x = w.a[0] - w.r + i * h, z = w.a[1] - w.r + j * h; pos.push(x, g(x, z) + .07, z); id.set(q, v); return v++; }; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (Math.hypot((i + .5) * h - w.r, (j + .5) * h - w.r) < w.r) { const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1); ind.push(a, c, b, b, c, d); } this._mesh(T, pos, ind, m.grass); this._line(this.lines, this._circle(w.a, w.r), COL.soak, 4); }
+      if (w.type === 'hump') { // painted kerb along every edge where street meets trench
+        const tr = this.sim.trench, spots = [[], []]; for (const { k } of w.cells) for (const [d, dx, dz] of [[1, 1, 0], [-1, -1, 0], [N, 0, 1], [-N, 0, -1]]) if (!tr[k + d]) { const x = (k % N + .5) * DX - HALF + dx * DX * .62, z = ((k / N | 0) + .5) * DX - HALF + dz * DX * .62; for (let i = 0; i < 4; i++) { const t = (i - 1.5) * 3; spots[i & 1].push([x + dz * t, z + dx * t, dx ? Math.PI / 2 : 0]); } }
+        spots.forEach((l, c) => { const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(.55, .75, 3.05, 6, 1).rotateZ(Math.PI / 2), c ? m.black : m.yellow, l.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), U = new THREE.Vector3(0, 1, 0), O = new THREE.Vector3(1, 1, 1); l.forEach(([x, z, a], i) => im.setMatrixAt(i, M4.compose(new THREE.Vector3(x, g(x, z) + .35, z), Q.setFromAxisAngle(U, a), O))); im.computeBoundingSphere(); T.add(im); }); this._line(this.lines, this._circle(w.a, 70), COL.hump, 4);
+      }
       if (w.type === 'pump') {
         const [ax, az] = w.a, [bx, bz] = w.b, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, off = Math.min(L * .4, 16), hx = ax + ux * off, hz = az + uz * off, hy = g(hx, hz); const box = (x, y, z, sx, sy, sz, mt) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mt); b.position.set(x, y, z); b.rotation.y = Math.atan2(ux, uz); T.add(b); return b; };
         box(hx, hy + 2, hz, 5, 4, 7, m.house); box(hx, hy + 4.2, hz, 6, .4, 8, m.roof);

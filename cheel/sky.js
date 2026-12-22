@@ -98,10 +98,11 @@ export class Sky {
     if (day) this.dir.set(Math.cos(th), Math.sin(th) * .84 + .02, .42).normalize(); else this.dir.set(-.45, .62, .42).normalize();
     Object.assign(HZ.uHzSun.value, day ? this.dir : { x: Math.cos(th), y: -.2, z: .4 });
     C(1, this.uz.value); C(2, HZ.uHzCol.value); C(3, HZ.uHzGlow.value); HZ.uHz.value.z = n(4); this.base = n(5) * 1e-4; HZ.uHz.value.x = this.base * this.thick * this.q.haze;
-    L(6, this.sun.color); this.sun.intensity = n(7) * (day ? smooth(6.2, 6.9, hour) * (1 - smooth(18.55, 18.95, hour)) : smooth(18.95, 19.6, hour < 12 ? 24 : hour) * (1 - smooth(5.9, 6.2, hour > 12 ? 0 : hour))) ; L(8, this.hemi.color); L(9, this.hemi.groundColor); this.hemi.intensity = n(10); this.scene.environmentIntensity = 1.5 * n(11); this.night = this.un.value = n(12);
+    L(6, this.sun.color); this.sun.intensity = n(7) * 1.15 * (day ? smooth(6.2, 6.9, hour) * (1 - smooth(18.55, 18.95, hour)) : smooth(18.95, 19.6, hour < 12 ? 24 : hour) * (1 - smooth(5.9, 6.2, hour > 12 ? 0 : hour))) ; L(8, this.hemi.color); L(9, this.hemi.groundColor); this.hemi.intensity = n(10) * .8; this.scene.environmentIntensity = 1.5 * n(11); this.night = this.un.value = n(12);
     const H = HZ.uHzCol.value, G = HZ.uHzGlow.value, w = .55; Object.assign(this.cu.uLit.value, { x: Math.min(1, (H.x * (1 - w) + G.x * w) * 1.08 + .05), y: Math.min(1, (H.y * (1 - w) + G.y * w) * 1.08 + .05), z: Math.min(1, (H.z * (1 - w) + G.z * w) * 1.1 + .07) }); Object.assign(this.cu.uDark.value, { x: H.x * .74, y: H.y * .76, z: H.z * .84 });
     this.city.uniforms.uNight.value = smooth(.3, 1, this.night);
   }
+  haze() { return HZ.uHzCol.value; }
   /** Reflections for glass and feathers, taken from this very sky. Costs a few ms, so only when the sun has moved. */
   env(renderer) {
     if (this._eh !== undefined && Math.abs(this.hour - this._eh) < .3) return; this._eh = this.hour;

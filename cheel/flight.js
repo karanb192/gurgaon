@@ -2,7 +2,7 @@
 // so the only ways to gain energy are rising air and muscle, and muscle is paid for out of `strength`.
 import { RV } from './solids.js';
 export const G = 9.81, D2R = Math.PI / 180;
-export const K = 9.81 / (1.6 * 7.1 * 7.1), CLMAX = 1.6, CD0 = .0204, KI = .0725, TRIM = 12.2, FULL = 620, POWER = 29;
+export const K = 9.81 / (1.6 * 7.1 * 7.1), CLMAX = 1.6, CD0 = .0204, KI = .0725, TRIM = 12.2, FULL = 800, POWER = 38;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const HALF = 5980, TURN = 5480;
 
@@ -30,9 +30,9 @@ export class Flight {
     this.turned = 0; const out = Math.max(Math.abs(p.x), Math.abs(p.z)); // the map ends in haze; instinct brings the bird round
     if (out > TURN) { const want = Math.atan2(-p.x, p.z), d = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)), k = clamp((out - TURN) / 160, 0, 1); if (Math.abs(d) > .5) { sx = lerp(sx, clamp(d * 1.5, -1, 1), k); this.turned = k; } }
     const T = this.tuck += clamp((input.dive ? 1 : 0) - this.tuck, -3.2 * dt, 4.5 * dt), area = 1 - .52 * T, top = 45 + 23 * clamp((V - 13) / 11, 0, 1) - 12 * T; // a slow bird circles, a fast one can carve
-    const want = Math.sign(sx) * Math.pow(Math.abs(sx), 1.25) * top * D2R, wr = 6.2 * clamp(V / 11, .5, 1.25);
+    const seek = this.stun <= 0 && a.t && Math.abs(sx) > .2 && T < .3 ? this._centre(a.t) * (1 - clamp((V - 16) / 8, 0, 1)) : 0; // feel the lift under one wing and lean to it
+    const want = seek + Math.sign(sx) * Math.pow(Math.abs(sx), 1.25) * top * D2R, wr = 6.2 * clamp(V / 11, .5, 1.25);
     this.roll += ((want - this.bank) * wr * wr - 2 * wr * this.roll) * dt; this.roll = clamp(this.roll, -3.4, 3.4); this.bank += this.roll * dt;
-    if (this.stun <= 0 && a.t && Math.abs(sx) > .2) this.bank += this._centre(a.t) * dt; // feel the lift under one wing and lean to it
 
     const flap = input.flap && !this.spent && this.strength > 0; this.flapping += ((flap ? 1 : 0) - this.flapping) * Math.min(1, dt * 9);
     const slow = V < TRIM ? -4.3 - (TRIM - V) * 3.4 : lerp(-4.3, .4, clamp((V - TRIM) / 9, 0, 1)); // hands off: settle into the best glide, or hold a fast skim level
@@ -53,10 +53,10 @@ export class Flight {
     this.airWork += .5 * (v.x * v.x + v.y * v.y + v.z * v.z) - e0 - (vb - va); // what the moving air gave or took
     // ---- muscle
     if (this.flapping > .05 && this.strength > 0 && flap) {
-      const s = Math.hypot(v.x, v.y, v.z), k = clamp(1 - s / 9, 0, 1), dx = s > .1 ? v.x / s : 0, dy = (s > .1 ? v.y / s : 0) * (1 - k) + k * 1.5, dz = s > .1 ? v.z / s : 0, F = Math.min(POWER / Math.max(s, 3.2), 13.5 * k + 5) * this.flapping, b = .5 * s * s;
+      const s = Math.hypot(v.x, v.y, v.z), k = clamp(1 - s / 9, 0, 1), dx = s > .1 ? v.x / s : 0, dy = (s > .1 ? v.y / s : 0) * (1 - k) + k * 1.5, dz = s > .1 ? v.z / s : 0, F = Math.min(POWER / Math.max(s, 3.2), 13.5 * k + 6) * this.flapping, b = .5 * s * s;
       v.x += dx * F * dt; v.y += dy * F * dt; v.z += dz * F * dt; const work = .5 * (v.x * v.x + v.y * v.y + v.z * v.z) - b, cost = Math.max(work, POWER * .8 * dt); this.strength -= cost; this.paid += Math.max(0, work); this.rest = 0;
       if (this.strength <= 0) { this.strength = 0; this.spent = true; this.events.push({ type: 'tired' }); }
-    } else { this.rest += dt; if (this.rest > .8) this.strength = Math.min(this.cap, this.strength + FULL / 58 * dt * (a.y > .6 ? 1.6 : 1)); if (this.strength > this.cap * .18) this.spent = false; }
+    } else { this.rest += dt; if (this.rest > .8) this.strength = Math.min(this.cap, this.strength + FULL / 50 * dt * (a.y > .6 ? 1.6 : 1)); if (this.strength > this.cap * .18) this.spent = false; }
     // ---- jammed in a gap too narrow to fly in: beat straight up out of it, and pay for the climb
     if (this.jam > .5 && flap && this.strength > 0 && (this.climbT > 0 || this.solids.tight(p.x, p.y, p.z))) {
       const b = .5 * (v.x * v.x + v.y * v.y + v.z * v.z), q = Math.exp(-6 * dt); this.climbT += dt; v.x *= q; v.z *= q; v.y = Math.min(4.5, 1.5 + this.climbT * 6) + G * dt;
@@ -71,7 +71,7 @@ export class Flight {
     this.V = V; this.gamma = gam; if (Math.hypot(ax, az) > .4) this.heading = Math.atan2(ax, -az);
   }
   _unwedge() { const p = this.p, o = this.solids.free(p); this.lifted = (this.lifted || 0) + Math.max(0, G * (o.y - p.y)); Object.assign(p, o); this.v.x = this.v.z = 0; this.v.y = Math.min(this.v.y, 1); this.still = this.jam = this.climbT = 0; this.events.push({ type: 'freed' }); }
-  _centre(t) { const A = this.air.axis(t, this.p.y - t.y, this._c ||= {}), dx = A.x - this.p.x, dz = A.z - this.p.z, d = Math.hypot(dx, dz); if (d < 8) return 0; const side = (dx * Math.cos(this.heading) + dz * Math.sin(this.heading)) / d; return clamp(side * Math.sign(this.bank) * d / 40, -.8, .8) * Math.sign(this.bank) * .5; }
+  _centre(t) { const A = this.air.axis(t, this.p.y - t.y, this._c ||= {}), dx = A.x - this.p.x, dz = A.z - this.p.z, d = Math.hypot(dx, dz); if (d < 12) return 0; const side = (dx * Math.cos(this.heading) + dz * Math.sin(this.heading)) / d; return clamp(side, -1, 1) * clamp((d - 12) / 26, 0, 1) * .36; }
   _land(x, y, z, py, dt, input) {
     const { p, v } = this, hits = this._h ||= []; hits.length = 0; const k0 = .5 * (v.x * v.x + v.y * v.y + v.z * v.z) + G * y, wasY = y;
     const floor = this.solids.move(p, x, y, z, hits);

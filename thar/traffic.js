@@ -5,7 +5,7 @@ import { laneOffset, lanes } from './world.js';
 import { Herd } from './dress.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const CRUISE = [27, 21, 17, 14.5, 12.5, 9.5, 8, 6.5, 5.5, 13, 12, 11, 10, 9, 5];
+const CRUISE = [20, 17, 12, 11, 10, 8, 7, 5.5, 5, 11.5, 10.5, 9.5, 9, 8, 5];
 const KIND = { // speed factor, acceleration, nerve (how readily it squeezes past)
   hatch: { v: 1, a: 2.2, n: .4 }, sedan: { v: 1.08, a: 2.4, n: .4 }, suv: { v: 1.18, a: 2.7, n: .7 }, auto: { v: .72, a: 1.5, n: .9 }, erick: { v: .42, a: .9, n: .5 }, bus: { v: .82, a: 1.1, n: .5 }, truck: { v: .72, a: .8, n: .2 }, tempo: { v: .82, a: 1.5, n: .5 }, scooter: { v: .8, a: 2.2, n: 1 }, bike: { v: .98, a: 3, n: 1 }, rider: { v: 1.08, a: 3.2, n: 1.2 }, milk: { v: .85, a: 2, n: .9 }, tractor: { v: .38, a: .7, n: .1 },
 };
@@ -28,12 +28,12 @@ export class Traffic {
   }
   clear() { this.list.length = 0; this.cands.length = 0; this.ct = 0; }
   _candidates(x, z) {
-    const R = this.range, out = this.cands, f = this.f || { x: 0, z: -1 }; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .25][r.rank]; if (!w) return; const px = r.pts[i * 2] - x, pz = r.pts[i * 2 + 1] - z, fw = px * f.x + pz * f.z, sd = Math.abs(px * f.z - pz * f.x), line = sd < 26 + Math.abs(fw) * .12, g = (line ? (fw > 0 ? 7 : 3) : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 1500); this.stops = this.w.city.signals.filter(q => Math.hypot(q[0] - x, q[1] - z) < R);
+    const R = this.range, out = this.cands, f = this.f || { x: 0, z: -1 }; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .25][r.rank]; if (!w) return; const px = r.pts[i * 2] - x, pz = r.pts[i * 2 + 1] - z, fw = px * f.x + pz * f.z, sd = Math.abs(px * f.z - pz * f.x), line = sd < 26 + Math.abs(fw) * .12, g = (line ? (fw > 0 ? 7 : 3) : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 900); this.stops = this.w.city.signals.filter(q => Math.hypot(q[0] - x, q[1] - z) < R);
   }
   spawn(x, z, near, cam) {
     const L = this.cands, n = L.length / 4; if (!n) return; const q = this.rand() * this.sum; let a = 0, b = n - 1; while (a < b) { const m = a + b >> 1; if (L[m * 4] < q) a = m + 1; else b = m; } const r = L[a * 4 + 1], i = L[a * 4 + 2], px = r.pts[i * 2], pz = r.pts[i * 2 + 1], d = Math.hypot(px - x, pz - z);
-    if (d < near) return; if (cam && d < 175) { const f = cam.f, dx = px - cam.x, dz = pz - cam.z, l = Math.hypot(dx, dz) || 1; if ((dx * f.x + dz * f.z) / l > .45) return; }
-    const kind = pickW(r.rank < 2 || r.rank === 9 || r.rank === 10 ? MIX.fast : r.rank === 14 ? MIX.dirt : r.rank < 5 || r.rank > 9 ? MIX.main : MIX.lane, this.rand()), K = KIND[kind], small = K.n >= .9; let dir = r.oneway ? 1 : this.rand() < .5 ? 1 : -1; const wrong = r.oneway && r.rank < 9 && r.width > 6 && small && this.rand() < .16 * this.wrongs; if (wrong) dir = -1;
+    const kind = pickW(r.rank < 2 || r.rank === 9 || r.rank === 10 ? MIX.fast : r.rank === 14 ? MIX.dirt : r.rank < 5 || r.rank > 9 ? MIX.main : MIX.lane, this.rand()), K = KIND[kind], small = K.n >= .9; if (d < near) return; if (cam && d < (small ? 125 : 160)) { const f = cam.f, dx = px - cam.x, dz = pz - cam.z, l = Math.hypot(dx, dz) || 1; if ((dx * f.x + dz * f.z) / l > .45) return; }
+    let dir = r.oneway ? 1 : this.rand() < .5 ? 1 : -1; const wrong = r.oneway && r.rank < 9 && r.width > 6 && small && this.rand() < .16 * this.wrongs; if (wrong) dir = -1;
     return this.add(kind, r, i, dir, wrong);
   }
   add(kind, r, i, dir, wrong = false) {
@@ -84,7 +84,7 @@ export class Traffic {
     }
   }
   _free(a, side, f0, f1, me) { const chk = b => { const dx = b.x - a.x, dz = b.z - a.z, fw = dx * f0 + dz * f1, sd = dx * -f1 + dz * f0; return fw > -a.len - 1 && fw < 9 + a.v && Math.abs(sd - side) < (a.wid + b.wid) / 2 + .2; }; for (const b of this.list) if (b !== a && Math.abs(b.x - a.x) < 30 && Math.abs(b.z - a.z) < 30 && chk(b)) return false; return !chk(me); }
-  _height(a, dt, W) { const s = W.surface(a.x, a.z, a.y - .5), g = s.y; if (Math.abs(g - a.y) < 2.2) { const y0 = a.y; a.y += (g - a.y) * Math.min(1, dt * 14); const sp = Math.max(a.v, 1.5) * dt, p = clamp((a.y - y0) / sp, -.35, .35); a.pitch += (p - a.pitch) * Math.min(1, dt * 5); } else a.y += (g - a.y) * Math.min(1, dt * 3); }
+  _height(a, dt, W) { const s = W.surface(a.x, a.z, a.y - .5), g = s.y; if (Math.abs(g - a.y) < 2.2) { const y0 = a.y; a.y += (g - a.y) * Math.min(1, dt * 14); const sp = Math.max(a.v, 1.5) * dt + 1e-5, p = clamp((a.y - y0) / sp, -.35, .35); a.pitch += (p - a.pitch) * Math.min(1, dt * 5); } else a.y += (g - a.y) * Math.min(1, dt * 3); }
   /** The player leaned on the horn: people ahead shuffle over, a few reply. */
   horn(car) { const f = car.fwd(); for (const a of this.list) { const dx = a.x - car.x, dz = a.z - car.z, fw = dx * f.x + dz * f.z, sd = Math.abs(dx * f.rx + dz * f.rz); if (fw > 0 && fw < 34 && sd < 3.4) { a.rush = 2.5; if (!a.shift2 && !a.wrong) { a.shift2 = clamp(-1.7, -a.r.width / 2 + a.wid / 2 - a.off, 0); a.shiftT = 2.5; } if (this.rand() < .3) this.on('honk', a, 0); } } }
   bodies(x, z, out) { for (const a of this.list) if (Math.abs(a.x - x) < 12 && Math.abs(a.z - z) < 12) out.push(a); }

@@ -163,7 +163,7 @@ export class FloodSim {
     } finally { this._busy = false; }
   }
   /** Depth in metres from the last poll (0 to 2.55). Cheap, for cars and labels. */
-  depthNear(x, z) { if (!this.packed) return 0; const i = cellOf(x), j = cellOf(z); return this.packed[((j >> 1) * (N / 2) + (i >> 1)) * 4 + (j & 1) * 2 + (i & 1)] / 100; }
+  depthNear(x, z, from = this.packed) { if (!from) return 0; const i = cellOf(x), j = cellOf(z); return from[((j >> 1) * (N / 2) + (i >> 1)) * 4 + (j & 1) * 2 + (i & 1)] / 100; }
   /** Exact state of one cell, now. Stalls; for tests and clicks. */
   probe(x, z) { const a = new Float32Array(4), i = cellOf(x), j = cellOf(z); this.r.readRenderTargetPixels(this.S[0], i, j, 1, 1, a); const k = j * N + i; return { depth: a[0], soaked: a[1], drained: a[2], peak: a[3], bed: this.bed[k * 4], open: this.bed[k * 4 + 1] }; }
   readAll() { const a = new Float32Array(N * N * 4); this.r.readRenderTargetPixels(this.S[0], 0, 0, N, N, a); return a; }

@@ -14,7 +14,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 h1,h2,#place,#shout,#fly span{font-family:Yatra,Overpass,sans-serif;font-weight:400}
 
 #intro{position:fixed;left:max(6vw,var(--pad));bottom:max(9vh,60px);max-width:min(560px,86vw);text-shadow:var(--shade);pointer-events:none;transition:opacity .5s}
-#intro h1 span{display:block;font-size:min(39vh,27vw);line-height:1.02;margin-left:-.04em;color:var(--tissue);text-shadow:0 .02em 0 var(--rani),0 0 60px rgba(35,24,19,.35)}
+#intro h1 span{display:block;font-size:min(39vh,27vw);line-height:1.02;margin-left:.055em;color:var(--tissue);text-shadow:0 .02em 0 var(--rani),0 0 60px rgba(35,24,19,.35)}
 #intro h1 small{display:block;font-size:min(6vh,42px);line-height:1}
 .pitch{font-size:clamp(18px,2.6vh,24px);line-height:1.3;margin:12px 0 20px;max-width:30ch}
 #fly{pointer-events:auto;position:relative;width:132px;height:132px;display:block;transition:transform .25s;margin-left:-4px}

@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.js';
 import { loadCity } from '../lib/city.js';
-import { FloodSim, loadGrid, capable, N, cellOf } from './sim.js';
+import { FloodSim, loadGrid, capable, N, cellMid } from './sim.js';
 import { SITES, ORDER, KINDS, makeStorm, dailyStorm, rainAt } from './storms.js';
 import { TOOLS, design } from './plan.js';
 import { Sky, Streaks, AIR, rainMM } from './sky.js';
@@ -8,11 +8,15 @@ import { Water } from './water.js';
 import { Works } from './works.js';
 import { Rig } from './camera.js';
 import { Sound } from './sound.js';
+import { Traffic } from './traffic.js';
+import { Commute } from './commute.js';
+import { card, text } from './card.js';
 import { UI, $, SHUT, clock, deep } from './ui.js';
 
 const phone = matchMedia('(pointer:coarse)').matches || innerWidth < 700, still = matchMedia('(prefers-reduced-motion:reduce)').matches, BUDGET = 50;
 const q = { phone, mirror: !phone, range: phone ? 3200 : 9000, pr: Math.min(devicePixelRatio, phone ? 1.25 : 1.5) };
 const MONSOON = ['#5f6440', '#73735c', '#7b7a72', '#3f6424', '#3c5a25', '#3f6e2a', '#3c4f49', '#586a2a', '#74726a', '#6f6446', '#5f6440', '#55602f'];
+const OVER = phone ? { x: -900, z: 300, d: 12500, yaw: 0, pitch: 1.12 } : { x: -1250, z: 500, d: 9000, yaw: 0, pitch: .98 }; // all nine chowks in one look
 const bar = p => $('load').querySelector('i').style.setProperty('--p', p);
 
 const canvas = $('c'), r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -25,14 +29,16 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); r.setAnim
 const [city, grid] = await Promise.all([loadCity(undefined, p => bar(p * .6)), loadGrid()]);
 try { const L = await import('../lib/landmarks.js'); L.addLandmarks(city); } catch (e) { console.info('No landmarks:', e.message); }
 scene.add(city.build({ palette: MONSOON, range: q.range, treeRange: phone ? 600 : 1800, nearTrees: phone ? 60 : 260, treeColors: ['#4c6b2b', '#56682f', '#436426'], shadows: false }));
-const sky = new Sky(scene, city, q), sim = new FloodSim(r, city, grid, SITES.map(s => ({ ...s }))), works = new Works(scene, city, sim, grid.drains), water = new Water(scene, r, city, sim, q), streaks = new Streaks(scene, phone ? 1800 : 6500), rig = new Rig(cam, city, canvas), sound = new Sound();
-for (const s of sim.sites) s.y = city.ground(s.lx, s.lz);
+const sky = new Sky(scene, city, q), sim = new FloodSim(r, city, grid, SITES.map(s => ({ ...s }))), works = new Works(scene, city, sim, grid.drains), water = new Water(scene, r, city, sim, q), streaks = new Streaks(scene, phone ? 1800 : 6500), rig = new Rig(cam, city, canvas), traffic = new Traffic(scene, city, sim, q), commute = new Commute(city, sim), sound = new Sound();
+for (const [i, s] of sim.sites.entries()) { // stand back along the underpass, so a visit looks into it
+  s.y = city.ground(s.lx, s.lz); let xx = 0, xz = 0, zz = 0; for (const k of sim.siteCells[i]) { const x = cellMid(k % N) - s.lx, z = cellMid(k / N | 0) - s.lz; if (Math.hypot(x, z) > 130) continue; xx += x * x; xz += x * z; zz += z * z; } const a = .5 * Math.atan2(2 * xz, xx - zz); s.yaw = Math.atan2(Math.cos(a), Math.sin(a)) + .32;
+}
 sky.onThunder = d => sound.thunder(d);
 
-const G = window.__game = { ready: false, state: 'load', THREE, city, sim, sky, water, works, rig, r, cam, scene, AIR, SITES, TOOLS, design, makeStorm, sound, q,
+const G = window.__game = { ready: false, state: 'load', THREE, city, sim, sky, water, works, rig, traffic, commute, r, cam, scene, AIR, SITES, TOOLS, design, makeStorm, sound, q,
   storm: null, list: [], base: null, last: null, speed: 1, tool: null, pts: [], pour: null, poured: 0, shutN: 0 };
 const ui = G.ui = new UI(G), DRY = { steady: 0, clouds: [] };
-let mapOn = 0, cap = phone ? 4 : 12, acc = 0, state = SITES.map(() => 0), live = SITES.map(() => 0), tourT = 0, chatT = 14, rain = DRY, hover = null, peakView = false;
+let snap = null, snapN = -1, mapOn = 0, cap = phone ? 4 : 12, acc = 0, state = SITES.map(() => 0), live = SITES.map(() => 0), tourT = 0, chatT = 14, rain = DRY, hover = null, peakView = false;
 
 // ---- the storm clock. Rain changes and scores are taken on fixed simulation steps, so the same plan always gets the same answer.
 const mode = m => { G.state = m; ui.mode(m); };
@@ -43,11 +49,11 @@ function advance(n) {
 const cloudRain = () => ({ steady: 0, clouds: G.pour ? [{ x: G.pour.x, z: G.pour.z, r: 1000, mm: 170 * G.pour.k }] : [] });
 function tally() { const n = Math.min(512, G.storm.mins), L = sim.readLog(n); return L.map(a => ({ shut: a.filter(d => d > SHUT).length, peak: Math.max(...a), end: a[n - 1] })); }
 
-function reset(list) { G.list = list; sim.setWorks(list); sim.reset(); works.draw(list); state.fill(0); live.fill(0); sim.siteDepth.forEach(s => { s.max = s.mean = s.peak = 0; }); sim.packed?.fill(0); peakView = false; ui.hush(); acc = 0; }
-function begin(storm) { G.storm = storm; G.curve = curveOf(storm); G.base = G.last = null; reset([]); G.speed = 4; mode('watch'); ui.hud(storm.name, clock(storm.start), 'First, the city as it stands. Watch where the water goes; you will want to know.'); speedBtn(4); tourT = 0; rig.free = true; rig.go({ x: 300, z: 300, d: phone ? 10500 : 7600, yaw: .3, pitch: .82 }, 2.5); setMap(false); }
+function reset(list) { G.list = list; sim.setWorks(list); sim.reset(); works.draw(list); state.fill(0); live.fill(0); snap = null; snapN = -1; sim.siteDepth.forEach(s => { s.max = s.mean = s.peak = 0; }); sim.packed?.fill(0); peakView = false; ui.hush(); acc = 0; }
+function begin(storm) { G.storm = storm; G.curve = curveOf(storm); G.base = G.last = null; reset([]); G.speed = 4; mode('watch'); ui.hud(storm.name, clock(storm.start), 'First, the city as it stands. Watch where the water goes; you will want to know.'); speedBtn(4); tourT = 0; rig.free = true; rig.go(OVER, 2.5); setMap(false); }
 function plan() {
-  mode('plan'); G.speed = 0; peakView = true; sim.updateView(true); setMap(true); pick(null); const b = G.base, n = b.filter(x => x.shut).length;
-  ui.hud(G.storm.name, `${n} of 9 shut`, G.last ? 'Blue shows where your last attempt left water. Same storm, new plan.' : `Blue shows how deep it got. With no help, ${n} chowks went under. You have ₹${BUDGET} crore and the same storm coming back.`); ui.rain(G.curve, -1); purse(); rig.go({ x: 300, z: 300, d: phone ? 10500 : 7200, yaw: 0, pitch: .95 }, 2);
+  mode('plan'); ui.hush(); G.speed = 0; peakView = true; sim.updateView(true); setMap(true); pick(null); const b = G.base, n = b.filter(x => x.shut).length;
+  ui.hud(G.storm.name, `${n} of 9 shut`, G.last ? 'Blue shows where your last attempt left water. Same storm, new plan.' : `Blue shows how deep it got. With no help, ${n} chowks went under. You have ₹${BUDGET} crore and the same storm coming back.`); ui.rain(G.curve, -1); purse(); rig.go(OVER, 2);
 }
 function run() { reset(G.list); mode('run'); G.speed = 1; speedBtn(1); setMap(false); pick(null); ui.hud(G.storm.name, clock(G.storm.start), G.list.length ? 'Your works are in. You can still build in the rain, at double rates.' : 'No works at all. Bold. You can still build in the rain, at double rates.'); purse(); tourT = 6; }
 const spent = () => Math.round(G.list.reduce((a, w) => a + w.cost, 0) * 10) / 10;
@@ -58,8 +64,23 @@ function finish() {
   const sites = tally(); if (G.state === 'watch') { G.base = sites; plan(); return; }
   G.last = sites; const shut = sites.reduce((a, s) => a + s.shut, 0), was = G.base.reduce((a, s) => a + s.shut, 0), open = sites.filter(s => !s.shut).length, f = was ? 1 - shut / was : 0, wasOpen = G.base.filter(s => !s.shut).length;
   const R = G.result = { storm: G.storm, sites, base: G.base, shut, was, open, f, cost: spent(), head: HEAD(f, open), line: `${open} of 9 chowks stayed open, against ${wasOpen} if nobody had bothered. Shut time went from ${hm(was)} to ${hm(shut)}, for ₹${spent()} crore.` };
-  mode('result'); G.speed = 0; ui.result(R); setMap(false); const worst = sites.reduce((a, s, i) => s.peak > sites[a].peak ? i : a, 0); visit(worst); sound.tick(2);
+  mode('result'); G.speed = 0; ui.result(R); drive(); setMap(false); const worst = sites.reduce((a, s, i) => s.peak > sites[a].peak ? i : a, 0); visit(worst); sound.tick(2);
 }
+// ---- the drive home
+const pick2 = (() => { try { return JSON.parse(localStorage.getItem('baarish.drive')) || []; } catch { return []; } })();
+function drive() {
+  const box = $('r-drive'), pl = commute.places(), names = pl.map(p => p[0]), sel = (v, d) => { const s = document.createElement('select'); for (const n of names) s.append(new Option(n, n)); s.value = names.includes(v) ? v : names.includes(d) ? d : names[0]; return s; }, a = sel(pick2[0], 'Cyber City'), b = sel(pick2[1], 'Sector 56'), out = document.createElement('span'); a.setAttribute('aria-label', 'Office'); b.setAttribute('aria-label', 'Home'); box.replaceChildren('Your drive home, from ', a, ' to ', b, out);
+  const go = () => { const at = n => pl.find(p => p[0] === n)[1], dry = commute.time(at(a.value), at(b.value), null), S = snap, wet = S ? commute.time(at(a.value), at(b.value), (x, z) => sim.depthNear(x, z, S.d)) : dry, m = v => hm(Math.max(1, Math.round(v))), jam = wet * (1 + .12 * snapN); out.textContent = !isFinite(dry) ? ': no road between these two on this map.' : !isFinite(wet) ? `: ${m(dry)} on a dry evening. Tonight there is no dry way through. Ask the office about dinner.` : `: ${m(dry)} on a dry evening, ${m(jam)} at the worst of it.${jam > dry * 3 ? ' You could have walked.' : ''}`; G.driveText = isFinite(dry) ? `${a.value} to ${b.value}: ${isFinite(wet) ? m(jam) + ', against ' + m(dry) + ' dry' : 'no way through, stay for dinner'}.` : ''; try { localStorage.setItem('baarish.drive', JSON.stringify([a.value, b.value])); } catch { } };
+  a.onchange = b.onchange = go; go();
+}
+async function photo() {
+  const R = G.result, w = R.sites.reduce((a, s, i) => s.peak > R.sites[a].peak ? i : a, 0), s = sim.sites[w], keep = { ...rig.now }, a = cam.aspect, f = cam.fov, P = r.getPixelRatio(); R.where = SITES[w].name + (R.sites[w].peak > .05 ? ', ' + deep(R.sites[w].peak) : ''); busy = true;
+  r.setPixelRatio(1); r.setSize(1080, 610, false); cam.aspect = 1080 / 610; cam.fov = 46; cam.updateProjectionMatrix(); rig.go({ x: s.lx, z: s.lz, d: 230, yaw: s.yaw, pitch: .3 }, 0); rig.push = 0; rig.place(); await city.warm(s.lx, s.lz, 1200); for (let i = 0; i < 6; i++) city.update(cam, 30); draw(.016);
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 610; c.getContext('2d').drawImage(r.domElement, 0, 0); r.setPixelRatio(P); cam.fov = f; cam.aspect = a; size(); rig.go(keep, 0); busy = false; return card(c, R, G.driveText);
+}
+const note = t => { $('r-note').textContent = t; };
+$('b-share').onclick = async () => { const t = text(G.result, G.driveText); try { await navigator.clipboard.writeText(t); note('Copied. Paste it in the family group.'); } catch { note(t); } };
+$('b-photo').onclick = async () => { note('Developing the picture.'); try { const b = await photo(), f = new File([b], 'baarish.png', { type: 'image/png' }); G.lastPhoto = b; if (phone && navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f] }); note(''); return; } const u = URL.createObjectURL(b), l = document.createElement('a'); l.href = u; l.download = 'baarish.png'; l.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); note('Saved to your downloads.'); } catch (e) { note(e.name === 'AbortError' ? '' : 'The picture did not come out. Take a screenshot instead.'); } };
 const hm = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? m % 60 + ' min' : ''}`.trim();
 
 // ---- just rain
@@ -111,26 +132,32 @@ addEventListener('keydown', e => { if (e.repeat || e.metaKey || e.ctrlKey) retur
 function title() { G.storm = makeStorm('office'); G.curve = curveOf(G.storm); reset([]); G.tool = null; rig.hold = false; works.preview(null, []); ui.tip(0, 0, ''); mode('title'); $('storms').hidden = true; setMap(false); G.speed = 5; const s = sim.sites[3]; rig.go({ x: s.lx - 40, z: s.lz + 60, d: 420, yaw: .9, pitch: .27, spin: still ? 0 : .018 }, G.ready ? 2 : 0); }
 
 // ---- every frame
-let last = performance.now(), slow = 16, poll = 0;
+function draw(dt) {
+  const min = sim.steps / 60, plann = G.state === 'plan', w = plann || G.state === 'result' && min >= G.storm.mins ? DRY : rain, local = rainMM(w, cam.position.x, cam.position.z), wet = plann ? .35 : Math.min(1, min / 12);
+  G.gloom = plann ? .25 : G.state === 'title' ? .9 : Math.min(1, min / 14); sky.set(plann ? 12.5 : G.storm.start + (G.state === 'cloud' ? Math.min(2.5, min / 60) : min / 60), G.gloom); city.uniforms.uNight.value = sky.night * .8; city.uniforms.uWet.value = wet; if (city.uniforms.uTime) city.uniforms.uTime.value += dt;
+  const h = cam.position.y - rig.gy; r.toneMappingExposure = 1 + .35 * Math.min(1, Math.max(0, (h - 300) / 2500));
+  sky.update(dt, cam, w, still); const px = 2 * Math.tan(cam.fov * Math.PI / 360) / innerHeight; streaks.u.uPx.value = px / q.pr; streaks.update(dt, local, sky); works.update(px);
+  water.u.uMap.value += (Math.max(mapOn, .55 * Math.min(1, Math.max(0, (h - 1100) / 3000))) - water.u.uMap.value) * Math.min(1, dt * 6);
+  traffic.update(G.speed || G.state === 'result' ? dt : 0, cam, rig.now, Math.max(sky.night, wet * .5), AIR.uMisc.value.y);
+  city.update(cam); water.update(cam, sky, local);
+  water.mirror(cam, rig.gy + .12 + (sim.packed ? sim.depthNear(rig.now.x, rig.now.z) : 0), [streaks.mesh, works.lines, works.ghost]);
+  r.render(scene, cam);
+  return { h, local };
+}
+let last = performance.now(), slow = 16, poll = 0, busy = false;
 function frame(now) {
+  if (busy) { last = now; return; }
   const raw = now - last, dt = Math.min(.1, raw / 1000); last = now; slow += (Math.min(raw, 200) - slow) * .05; if (slow > 30) cap = Math.max(2, cap * .985); else if (slow < 20) cap = Math.min(phone ? 6 : 16, cap + .02);
   rig.update(dt); const st = G.state, over = G.storm.mins * 60;
   if (st !== 'plan' && st !== 'result') {
     acc += G.speed * (st === 'watch' ? 105 : 85) * dt; let n = Math.min(Math.floor(cap), Math.floor(acc)); acc = Math.min(acc - n, 20); n = Math.min(n, over - sim.steps);
     if (G.pour) { G.pour.k = Math.min(1, Math.max(0, G.pour.k + dt * (G.pour.off ? -1.6 : 2.2))); if (G.pour.off && !G.pour.k) G.pour = null; }
     if (n > 0) { advance(n); sim.updateView(); if (st === 'cloud') G.poured = sim.totals?.rain || 0; }
-    if ((poll -= dt) < 0) { poll = .16; sim.poll().then(() => { if (sim.packed && G.state === st) { water.mark(sim.packed); if (st !== 'title') watchSites(); } }); }
+    if ((poll -= dt) < 0) { poll = .16; sim.poll().then(() => { if (sim.packed && G.state === st) { water.mark(sim.packed); if (st !== 'title') watchSites(); if (st === 'run' && G.shutN >= snapN && sim.steps > (snap?.at || 0) + 300) { snapN = G.shutN; snap = { at: sim.steps, d: sim.packed.slice() }; } } }); }
     if (sim.steps >= over && st !== 'title') finish(); else if (sim.steps >= over) reset([]);
   }
-  const min = sim.steps / 60, plann = G.state === 'plan', w = plann || G.state === 'result' && min >= G.storm.mins ? DRY : rain, local = rainMM(w, cam.position.x, cam.position.z), wet = plann ? .35 : Math.min(1, min / 12);
-  G.gloom = plann ? .25 : G.state === 'title' ? .9 : Math.min(1, min / 14); sky.set(plann ? 12.5 : G.storm.start + (st === 'cloud' ? Math.min(2.5, min / 60) : min / 60), G.gloom); city.uniforms.uNight.value = sky.night * .8; city.uniforms.uWet.value = wet; if (city.uniforms.uTime) city.uniforms.uTime.value += dt;
-  const h = cam.position.y - rig.gy; r.toneMappingExposure = 1 + .35 * Math.min(1, Math.max(0, (h - 300) / 2500));
-  sky.update(dt, cam, w, still); const px = 2 * Math.tan(cam.fov * Math.PI / 360) / innerHeight; streaks.u.uPx.value = px / q.pr; streaks.update(dt, local, sky); works.update(px);
-  water.u.uMap.value += ((mapOn ? 1 : 0) - water.u.uMap.value) * Math.min(1, dt * 6);
-  if (st === 'watch' && !rig.move && (tourT -= dt) < 0 && sim.steps > 1500) { tourT = 7; let b = 0; sim.siteDepth.forEach((s, i) => { if (i !== G.at && s.max > sim.siteDepth[b].max) b = i; }); G.at = b; const s = sim.sites[b]; rig.go({ x: s.lx, z: s.lz, d: 900, yaw: rig.now.yaw + .5, pitch: .5, spin: still ? 0 : .03 }, 2.6); }
-  city.update(cam); water.update(cam, sky, local);
-  water.mirror(cam, rig.gy + .12 + (sim.packed ? sim.depthNear(rig.now.x, rig.now.z) : 0), [streaks.mesh, works.lines, works.ghost]);
-  r.render(scene, cam);
+  const min = sim.steps / 60, plann = G.state === 'plan'; if (st === 'watch' && !rig.move && (tourT -= dt) < 0 && sim.steps > 1500) { tourT = 7; let b = 0; sim.siteDepth.forEach((s, i) => { if (i !== G.at && s.max > sim.siteDepth[b].max) b = i; }); G.at = b; const s = sim.sites[b]; rig.go({ x: s.lx, z: s.lz, d: 900, yaw: rig.now.yaw + .5, pitch: .5, spin: still ? 0 : .03 }, 2.6); }
+  const { h, local } = draw(dt);
   if (st !== 'title' && st !== 'result') { ui.place(cam, sim.sites, plann ? G.shown || (G.last || G.base).map(s => ({ max: s.peak })) : sim.siteDepth, innerWidth, innerHeight); ui.update(dt); }
   if (st === 'watch' || st === 'run') { ui.hud(G.storm.name, clock(G.storm.start + min / 60)); ui.rain(G.curve, min / G.storm.mins); if ((chatT -= dt) < 0) { chatT = 16; if (min > 25) ui.say(line('chat')); } }
   if (st === 'cloud') { ui.hud('Your own cloud', `${G.shutN} of 9 shut`); ui.purse(`${(G.poured / 1e6).toFixed(2)} Mt`, 'of rain poured'); ui.rain([], -1); }

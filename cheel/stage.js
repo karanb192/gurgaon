@@ -8,7 +8,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b
 
 function paint(g, col, e = 0) { if (g.index) g = g.toNonIndexed(); const n = g.attributes.position.count, a = new Float32Array(n * 3), c = C(col), E = new Float32Array(n).fill(e); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('aE', new THREE.BufferAttribute(E, 1)); g.deleteAttribute('uv'); return g; }
 const box = (w, h, d, x, y, z, c, e) => paint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c, e), cyl = (r, R, h, x, y, z, c, n = 7) => paint(new THREE.CylinderGeometry(r, R, h, n).translate(x, y, z), c), ball = (r, x, y, z, c, s = [1, 1, 1], n = 8) => paint(new THREE.SphereGeometry(r, n, n - 2).scale(...s).translate(x, y, z), c);
-const merge = l => { const g = THREE.mergeGeometries(l); g.computeVertexNormals(); return g; };
+const merge = l => THREE.mergeGeometries(l);
 const person = (x, z, a, top, low, k) => { const g = merge([cyl(.13, .17, .82, 0, .41, 0, low, 8), cyl(.17, .21, .62, 0, 1.1, 0, top, 8), ball(.12, 0, 1.56, 0, '#8a5a3c'), ball(.125, 0, 1.60, .025, '#17120f', [1, .9, 1]), cyl(.045, .04, .56, .25, 1.12 + (k ? .22 : 0), -.02, top, 5), cyl(.045, .04, .56, -.25, 1.08, -.08, top, 5)]); return g.rotateY(a).translate(x, 0, z); };
 /** Six dishes, about as big as the bird, because a kite steals the whole plate. */
 const DISH = [

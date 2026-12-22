@@ -19,9 +19,10 @@ export class Kite {
     if (Kite.mat) return Kite.mat;
     const m = Kite.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, Kite.light);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 fx;varying vec4 vX;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvX=fx;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec4 vX;float q1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float qn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(q1(i),q1(i+vec2(1,0)),f.x),mix(q1(i+vec2(0,1)),q1(i+vec2(1,1)),f.x),f.y);}`)
+        varying vec4 vX;uniform vec3 uRim;uniform vec2 uAmb;float q1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float qn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(q1(i),q1(i+vec2(1,0)),f.x),mix(q1(i+vec2(0,1)),q1(i+vec2(1,1)),f.x),f.y);}`)
         .replace('#include <color_fragment>', `#include <color_fragment>
         float ty=floor(vX.z+.5),u=vX.x,v=vX.y,sd=vX.w;
         if(ty<4.5){float au=abs(u),fw=fwidth(u)+.001,near=1.-smoothstep(.1,.5,fw);
@@ -34,7 +35,8 @@ export class Kite {
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         #if NUM_DIR_LIGHTS>0
         if(vX.z<4.6){float bl=max(dot(-normal,directionalLights[0].direction),0.);totalEmissiveRadiance+=pow(diffuseColor.rgb,vec3(.72))*vec3(1.,.62,.34)*directionalLights[0].color*bl*.105*smoothstep(.1,.7,vX.y);}
-        #endif`);
+        #endif
+        {float rim=1.-abs(dot(normal,normalize(vViewPosition)));totalEmissiveRadiance+=diffuseColor.rgb*uAmb.x+mix(uRim,vec3(1.),.15)*rim*rim*rim*uAmb.y*(.35+diffuseColor.rgb);}`);
     };
     return m;
   }
@@ -141,3 +143,5 @@ export class Kite {
     this.head.position.set(0, 0, 0); const h = this.head; h.matrixAutoUpdate = false; const O = turn(0, 0, 0, 1), X = turn(1, 0, 0, 1), Y = turn(0, 1, 0, 1), Z = turn(0, 0, 1, 1); h.matrix.set(X[0] - O[0], Y[0] - O[0], Z[0] - O[0], O[0], X[1] - O[1], Y[1] - O[1], Z[1] - O[1], O[1], X[2] - O[2], Y[2] - O[2], Z[2] - O[2], O[2], 0, 0, 0, 1); h.matrixWorldNeedsUpdate = true;
   }
 }
+/** Light the feathers get from the open sky, so the bird never turns into a black cut-out against the city at dusk. */
+Kite.light = { uRim: { value: { x: .8, y: .8, z: .8 } }, uAmb: { value: { x: .1, y: .3 } } };

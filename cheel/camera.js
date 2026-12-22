@@ -12,7 +12,7 @@ export class Rig {
   nest(n) { this.home = n; }
   update(dt, f, bird, input) {
     if (f.perched !== 'nest') { if (this.home) { this.home = null; this.ease(.9); this.jump = true; } } else if (this.home && !this.atNest) { this.ease(1.1); } this.atNest = f.perched === 'nest' && !!this.home;
-    if (this.atNest && !this.orbit) { const n = this.home, a = this._na = (this._na ?? f.heading + 2.4) + dt * .07, c = this.cam, d = 4.6; this.want ||= new V3(); this.want.set(n.x + Math.sin(a) * d, n.y + 1.7, n.z - Math.cos(a) * d); c.position.copy(this.want); c.up.set(0, 1, 0); c.lookAt(n.x, n.y + .35, n.z); this._lens(48, 1); bird.visible = true; } else { this._na = undefined; this._follow(dt, f, bird, input); }
+    if (this.atNest && !this.orbit) { const n = this.home, a = this._na = (this._na ?? f.heading + 1.75) + dt * .04, c = this.cam, d = 4.6; this.want ||= new V3(); this.want.set(n.x + Math.sin(a) * d, n.y + 1.7, n.z - Math.cos(a) * d); c.position.copy(this.want); c.up.set(0, 1, 0); c.lookAt(n.x, n.y + .35, n.z); this._lens(48, 1); bird.visible = true; } else { this._na = undefined; this._follow(dt, f, bird, input); }
     const o = this.from; if (o) { o.t += dt / o.T; if (o.t >= 1) this.from = null; else { const k = o.t * o.t * (3 - 2 * o.t); this.cam.position.lerpVectors(o.p, this.cam.position, k); this.cam.quaternion.slerpQuaternions(o.q, this.cam.quaternion, k); } }
   }
   _follow(dt, f, bird, input) {

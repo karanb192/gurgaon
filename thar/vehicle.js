@@ -29,8 +29,8 @@ export class Vehicle {
     if (hits) this.world.focus(this.x, this.z);
 
     // steering: as much lock as the tyres can use at this speed, with a little automatic counter-steer in a slide
-    const mu0 = this.soft ? .66 : 1.02, lock = Math.min(.6, Math.atan(S.wheelbase * mu0 * G * .95 / Math.max(9, vF * vF)) + .07);
-    let want = clamp(inp.steer, -1, 1) * lock; if (vF > 5) want -= clamp(Math.atan2(vR, vF) * .62, -.4, .4) * Math.min(1, (vF - 5) / 6);
+    const mu0 = this.soft ? .95 : 1.02, lock = Math.min(.6, Math.atan(S.wheelbase * mu0 * G * .95 / Math.max(9, vF * vF)) + (this.soft ? .10 : .07));
+    let want = clamp(inp.steer, -1, 1) * lock; if (vF > 5) want -= clamp(Math.atan2(vR, vF) * (this.soft ? .42 : .62), -.4, .4) * Math.min(1, (vF - 5) / 6);
     const rate = (Math.abs(want) < Math.abs(this.steer) ? 4.2 : 2.5) * (1 - Math.min(.5, av / 80)); this.steer += clamp(want - this.steer, -rate * dt, rate * dt);
 
     // engine and box
@@ -53,13 +53,16 @@ export class Vehicle {
       Fz += N; Tp += N * w.lf; Tr -= N * w.lx; if (N < 1) continue; grounded++; if (w.soft) soft++;
       // tyre
       const d = w.front ? this.steer : 0, cd = Math.cos(d), sd = Math.sin(d), wF = vF + this.wy * w.lx, wR = vR - this.wy * w.lf, vl = wF * cd - wR * sd, vs = wF * sd + wR * cd;
-      const hand = !w.front && inp.hand > .1, mu = (w.soft ? .68 : 1.06) * (w.front ? 1 : .985), Nc = Math.min(N, 11000), a = Math.atan2(vs, Math.abs(vl) + 1.4);
+      const hand = !w.front && inp.hand > .1, mu = (w.soft ? (w.front ? .80 : .73 - .07 * thr) : 1.06) * (w.front ? 1 : .985), Nc = Math.min(N, 11000), a = Math.atan2(vs, Math.abs(vl) + 1.4);
       let Fs = -mu * Nc * (hand ? .42 : 1) * (w.soft ? Math.sin(1.35 * Math.atan(7 * a)) : Math.sin(1.42 * Math.atan(10.5 * a)));
-      let Fl = drive * (w.front ? .22 : .28) - brk * mu * Nc * .92 * clamp(vl / .6, -1, 1) - (hand ? mu * Nc * .62 * clamp(vl / .6, -1, 1) : 0) - (thr + rev < .05 ? 90 : 25) * clamp(vl, -1, 1);
+      let Fl = drive * (w.front ? (w.soft ? .15 : .22) : (w.soft ? .35 : .28)) - brk * mu * Nc * .92 * clamp(vl / .6, -1, 1) - (hand ? mu * Nc * .62 * clamp(vl / .6, -1, 1) : 0) - (thr + rev < .05 ? 90 : 25) * clamp(vl, -1, 1);
       const cap = mu * Nc, tot = Math.hypot(Fl, Fs); if (tot > cap) { const q = cap / tot; Fl *= q; Fs *= q; } w.slip = Math.max(0, Math.abs(vs) - .9) + (tot > cap * 1.1 && Math.abs(drive) > 100 ? 1.2 : 0) + (hand && Math.abs(vl) > 1 ? 2 : 0) + (brk > .8 && av > 7 ? 1.4 : 0); slipMax = Math.max(slipMax, w.slip);
       const lF = Fl * cd + Fs * sd, lR = -Fl * sd + Fs * cd; FF += lF; FR += lR; Ty += w.lx * lF - w.lf * lR; w.spin = hand ? w.spin * .9 : vl / S.radius;
     }
     this.soft = soft >= 2; this.slip = slipMax; this.grounded = grounded;
+
+    // an anti-roll bar, so full lock at speed leans instead of tipping
+    if (grounded >= 2) Tr -= clamp(this.roll - (H[0].y + H[2].y - H[1].y - H[3].y) / 2 / S.track, -.3, .3) * 24000;
 
     // body
     const drag = 1.25 * v + 1.1 * v * v; FF -= vF / (v || 1) * drag; FR -= vR / (v || 1) * drag;
