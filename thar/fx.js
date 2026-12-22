@@ -30,6 +30,15 @@ export class Glow {
   end(H) { this.m.material.uniforms.H.value = H; this.g.setDrawRange(0, this.n); this.m.visible = this.n > 0; this.p.needsUpdate = this.c.needsUpdate = true; this.pools.end(); }
 }
 
+/** The dark patch under anything with wheels: without it a car looks pasted on. */
+export class Shade {
+  constructor(scene) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), im = g.createImageData(64, 64), e = t => { const q = Math.min(1, (1 - Math.abs(t)) / .38); return q * q * (3 - 2 * q); }; for (let j = 0; j < 64; j++) for (let i = 0; i < 64; i++) im.data[(j * 64 + i) * 4 + 3] = 255 * e((i - 31.5) / 32) * e((j - 31.5) / 32); g.putImageData(im, 0, 0); const mat = (o, u) => new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: '#07080a', transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: u }), q = () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); this.body = new Herd(scene, q(), mat(.62, -6), 140, false); this.tyre = new Herd(scene, q(), mat(.85, -8), 4, false); for (const h of [this.body, this.tyre]) { h.mesh.receiveShadow = false; h.mesh.renderOrder = 1; } }
+  begin() { this.body.begin(); this.tyre.begin(); }
+  put(x, y, z, yaw, pitch, roll, w, l) { this.body.put(x, y + .012, z, yaw, null, pitch, roll, w, 1, l); }
+  car(c) { const W = c.wheels, f = c.fwd(), y = (W[0].y + W[1].y + W[2].y + W[3].y) / 4, up = Math.max(0, c.y - y), k = Math.max(0, 1 - up / 1.6); if (k <= 0) return; const p = Math.atan((W[0].y + W[1].y - W[2].y - W[3].y) / 2 / 2.45), r = -Math.atan((W[0].y + W[2].y - W[1].y - W[3].y) / 2 / 1.56); this.put(c.x, y, c.z, c.yaw, p, r, 2.3 * k, 4.5 * k); for (const w of W) { const h = Math.max(0, 1 - Math.max(0, c.heightAt(w.lf, w.lx) - w.y - .17) / .25); if (h > 0) this.tyre.put(c.x + f.rx * w.lx + f.x * w.lf, w.y + .014, c.z + f.rz * w.lx + f.z * w.lf, c.yaw + (w.front ? c.steer : 0), null, p, r, .46 * h, 1, .74 * h); } }
+  end() { this.body.end(); this.tyre.end(); }
+}
+
 export class Debris {
   constructor(scene, mat) { this.h = new Herd(scene, new Shape().box(0, 0, 0, 1, 1, 1, '#ffffff', 1), mat, 90); this.l = []; }
   burst(x, y, z, vx, vz, cols, n, size) { for (let i = 0; i < n; i++) { if (this.l.length > 85) this.l.shift(); const a = Math.random() * 6.3, s = 1 + Math.random() * 3; this.l.push({ x: x + Math.cos(a) * .5, y: y + Math.random(), z: z + Math.sin(a) * .5, vx: vx * (.5 + Math.random() * .6) + Math.cos(a) * s, vy: 2 + Math.random() * 4, vz: vz * (.5 + Math.random() * .6) + Math.sin(a) * s, r: a, w: (Math.random() - .5) * 12, p: 0, c: cols[i % cols.length], s: size.map(q => q * (.6 + Math.random() * .8)), g: y, t: 6 }); } }

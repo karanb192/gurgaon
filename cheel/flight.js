@@ -10,7 +10,7 @@ export class Flight {
   constructor(air, solids) {
     this.air = air; this.solids = solids; this.p = { x: 0, y: 200, z: 0 }; this.v = { x: 0, y: 0, z: -12 }; this.w = { x: 0, y: 0, z: 0 };
     this.bank = 0; this.roll = 0; this.tuck = 0; this.cl = .5; this.load = 1; this.V = 12; this.gamma = 0; this.heading = 0; // heading 0 = north (-z), growing clockwise
-    this.strength = FULL; this.cap = FULL; this.flapping = 0; this.perched = null; this.stun = 0; this.weight = 0; this.t = 0; this.events = []; this.turned = 0; this.paid = 0; this.airWork = 0; this.floorT = 0; this.spent = false; this.rest = 0; this.jam = 0; this.climbT = 0; this.lx = this.ly = this.lz = this.ax = this.ay = this.az = 0; this.still = this.held = 0;
+    this.strength = FULL; this.cap = FULL; this.flapping = 0; this.perched = null; this.stun = 0; this.weight = 0; this.t = 0; this.events = []; this.turned = 0; this.paid = 0; this.airWork = 0; this.floorT = 0; this.spent = false; this.rest = 0; this.jam = 0; this.climbT = 0; this.lx = this.ly = this.lz = this.ax = this.ay = this.az = 0; this.still = this.held = 0; this.wedgeT = -99; this.least = 1.5;
   }
   put(x, y, z, heading = this.heading, speed = TRIM) {
     Object.assign(this.p, { x, y, z }); this.heading = heading; this.v.x = Math.sin(heading) * speed; this.v.z = -Math.cos(heading) * speed; this.v.y = -.8; this.bank = this.roll = this.tuck = 0; this.perched = null; this.V = speed; this.stun = 0;
@@ -73,7 +73,7 @@ export class Flight {
   }
   /** Height gained by scrambling is paid for like any other climb. */
   _owe(e) { const k = Math.min(e, this.strength); this.strength -= k; this.paid += k; this.lifted = (this.lifted || 0) + e - k; }
-  _unwedge() { const p = this.p, o = this.solids.free(p); this._owe(Math.max(0, G * (o.y - p.y))); Object.assign(p, o); this.v.x = this.v.z = 0; this.v.y = Math.min(this.v.y, 1); this.still = this.jam = this.climbT = 0; this.events.push({ type: 'freed' }); }
+  _unwedge() { const p = this.p, again = this.t - this.wedgeT < 8, o = this.solids.free(p, this.least = again ? this.least * 2 : 1.5); this.wedgeT = this.t; this._owe(Math.max(0, G * (o.y - p.y))); Object.assign(p, o); this.v.x = this.v.z = 0; this.v.y = Math.min(this.v.y, 1); this.still = this.jam = this.climbT = 0; this.events.push({ type: 'freed' }); }
   _centre(t, way) { const A = this.air.axis(t, this.p.y - t.y, this._c ||= {}), dx = A.x - this.p.x, dz = A.z - this.p.z, d = Math.hypot(dx, dz); if (d < 9) return 0; const ahead = (dx * Math.sin(this.heading) - dz * Math.cos(this.heading)) / d; return -way * ahead * clamp((d - 9) / 26, 0, 1) * .42; }
   _land(x, y, z, py, dt, input) {
     const { p, v } = this, hits = this._h ||= []; hits.length = 0; const k0 = .5 * (v.x * v.x + v.y * v.y + v.z * v.z) + G * y, wasY = y;

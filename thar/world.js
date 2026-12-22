@@ -36,7 +36,7 @@ export class World {
   node(r, i) { return this.nodes.get(vkey(r.pts[i * 2], r.pts[i * 2 + 1])); }
   /** Legal ways to carry on from vertex i of road r. Each is {r,i,dir}. */
   exits(r, i, dir, wrongWay = false) {
-    const out = [], l = this.node(r, i), add = (q, k, d) => { if (d > 0 ? k < q.n - 1 : k > 0) if (!q.oneway || (d > 0) !== wrongWay) out.push({ r: q, i: k, dir: d }); };
+    const out = [], l = this.node(r, i), add = (q, k, d) => { if (d > 0 ? k < q.n - 1 : k > 0) if ((!q.oneway || (d > 0) !== wrongWay) && !this.shut?.has(q.id * 65536 + (d > 0 ? k : k - 1))) out.push({ r: q, i: k, dir: d }); };
     if (!l) { add(r, i, dir); return out; }
     for (const v of l) { const q = this.roads[Math.floor(v / 65536)], k = v % 65536; if (q === r) { add(q, k, dir); continue; } add(q, k, 1); add(q, k, -1); }
     return out;
@@ -106,12 +106,14 @@ export class World {
   }
   // Some footprints lie across a road, or so far into it that a car cannot pass. Take those out so every road can be driven.
   _openRoads() {
-    const c = this.city, hit = new Map(), own = c._mapCount ?? Infinity, B = c.b, G = c._bg, box = new Float32Array(B.n * 4); // boxes first: nearly every point is clear
+    const c = this.city, hit = new Map(), own = c._mapCount ?? Infinity, shut = this.shut = new Set(), B = c.b, G = c._bg, box = new Float32Array(B.n * 4); // boxes first: nearly every point is clear
     for (let i = 0; i < B.n; i++) { let a = 1e9, b = 1e9, e = -1e9, f = -1e9; for (let k = B.start[i]; k < B.start[i + 1]; k++) { const x = B.xz[k * 2], z = B.xz[k * 2 + 1]; if (x < a) a = x; if (x > e) e = x; if (z < b) b = z; if (z > f) f = z; } box.set([a - 1, b - 1, e + 1, f + 1], i * 4); }
+    // somebody's office is worth more than a short cut: big, tall and named buildings stay, and that bit of road is closed instead
+    const keep = new Set(); for (const l of c.labels) { const b = c.buildingAt(l[1], l[2]); if (b >= 0) keep.add(b); } for (let i = 0; i < B.n; i++) if (B.h[i] > 20 || (box[i * 4 + 2] - box[i * 4]) * (box[i * 4 + 3] - box[i * 4 + 1]) > 900) keep.add(i);
     const near = (x, z) => { const l = G.map.get(Math.floor((z + c.half) / G.C) * G.G + Math.floor((x + c.half) / G.C)); if (l) for (const i of l) if (x > box[i * 4] && x < box[i * 4 + 2] && z > box[i * 4 + 1] && z < box[i * 4 + 3]) return true; return false; };
     for (const r of this.roads) if (r.rank !== 14) for (let i = 0; i < r.n - 1; i++) { if (Math.max(Math.abs(r.off[i]), Math.abs(r.off[i + 1])) > 1) continue; const dx = r.pts[i * 2 + 2] - r.pts[i * 2], dz = r.pts[i * 2 + 3] - r.pts[i * 2 + 1], n = Math.ceil(Math.hypot(dx, dz) / 3.5), y = c.ground(r.pts[i * 2], r.pts[i * 2 + 1]) + .5; for (let k = 0; k < n; k++) {
         const px = r.pts[i * 2] + dx * k / n, pz = r.pts[i * 2 + 1] + dz * k / n; if (near(px, pz)) for (let q = 0; q < 4; q++) { // can a car squeeze past, a little to one side?
-          const h = c.collide(px, pz, r.rank < 8 ? 1 : .05, y); if (!h || h.id >= own) break; if (r.rank < 8 && Math.hypot(h.x - px, h.z - pz) < .75) { const g = c.collide(h.x, h.z, .97, y); if (!g || g.depth < .04) break; } hit.set(h.id, 1); c.skip.add(h.id); } } }
+          const h = c.collide(px, pz, r.rank < 8 ? 1 : .05, y); if (!h || h.id >= own) break; if (r.rank < 8 && Math.hypot(h.x - px, h.z - pz) < .75) { const g = c.collide(h.x, h.z, .97, y); if (!g || g.depth < .04) break; } if (keep.has(h.id)) { shut.add(r.id * 65536 + i); break; } hit.set(h.id, 1); c.skip.add(h.id); } } }
     return hit.size;
   }
 

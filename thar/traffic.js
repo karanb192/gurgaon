@@ -28,7 +28,7 @@ export class Traffic {
   }
   clear() { this.list.length = 0; this.cands.length = 0; this.ct = 0; }
   _candidates(x, z) {
-    const R = this.range, out = this.cands, f = this.f || { x: 0, z: -1 }; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .06][r.rank]; if (!w) return; const px = r.pts[i * 2] - x, pz = r.pts[i * 2 + 1] - z, fw = px * f.x + pz * f.z, sd = Math.abs(px * f.z - pz * f.x), line = sd < 26 + Math.abs(fw) * .12, g = (line ? (fw > 0 ? 7 : 3) : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 900); this.stops = this.w.city.signals.filter(q => Math.hypot(q[0] - x, q[1] - z) < R);
+    const R = this.range, out = this.cands, f = this.f || { x: 0, z: -1 }; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || this.w.shut.has(r.id * 65536 + i) || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .06][r.rank]; if (!w) return; const px = r.pts[i * 2] - x, pz = r.pts[i * 2 + 1] - z, fw = px * f.x + pz * f.z, sd = Math.abs(px * f.z - pz * f.x), line = sd < 26 + Math.abs(fw) * .12, g = (line ? (fw > 0 ? 7 : 3) : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 900); this.stops = this.w.city.signals.filter(q => Math.hypot(q[0] - x, q[1] - z) < R);
   }
   spawn(x, z, near, cam) {
     const L = this.cands, n = L.length / 4; if (!n) return; const q = this.rand() * this.sum; let a = 0, b = n - 1; while (a < b) { const m = a + b >> 1; if (L[m * 4] < q) a = m + 1; else b = m; } const r = L[a * 4 + 1], i = L[a * 4 + 2], px = r.pts[i * 2], pz = r.pts[i * 2 + 1], d = Math.hypot(px - x, pz - z);
@@ -88,10 +88,11 @@ export class Traffic {
   /** The player leaned on the horn: people ahead shuffle over, a few reply. */
   horn(car) { const f = car.fwd(); for (const a of this.list) { const dx = a.x - car.x, dz = a.z - car.z, fw = dx * f.x + dz * f.z, sd = Math.abs(dx * f.rx + dz * f.rz); if (fw > 0 && fw < 34 && sd < 3.4) { a.rush = 2.5; if (!a.shift2 && !a.wrong) { a.shift2 = clamp(-1.7, -a.r.width / 2 + a.wid / 2 - a.off, 0); a.shiftT = 2.5; } if (this.rand() < .3) this.on('honk', a, 0); } } }
   bodies(x, z, out) { for (const a of this.list) if (Math.abs(a.x - x) < 12 && Math.abs(a.z - z) < 12) out.push(a); }
-  draw(night, glow, cam) {
+  draw(night, glow, cam, shade) {
     const H = this.h, F = this.hf || H; for (const k in H) { H[k].begin(); F[k].begin(); } for (const b of this.backs) b.begin(); const blink = this.t * 1.6 % 1 < .5 ? 1 : 0;
     for (const a of this.list) {
       const h = (Math.abs(a.x - cam.x) + Math.abs(a.z - cam.z) < this.near * 1.3 ? H : F)[a.kind], c = a.tint, lamps = night > .25 || a.wrong ? 1 : 0; h.put(a.x, a.y, a.z, a.yaw, c, a.pitch, -a.roll, 1, 1, 1, [a.brake, lamps, blink && (a.turn || a.wrong) ? 1 : 0, a.dust]);
+      if (shade && Math.abs(a.x - cam.x) + Math.abs(a.z - cam.z) < 130) shade.put(a.x, a.y, a.z, a.yaw, a.pitch, 0, a.wid * 1.25, a.len * 1.1, .8);
       if (a.kind === 'truck') { const s = Math.sin(a.yaw), k = Math.cos(a.yaw), z = 4.205; this.backs[a.back].put(a.x + s * z, a.y + 1.92 - a.pitch * z, a.z + k * z, a.yaw, null, a.pitch, -a.roll); }
       if (glow && lamps) { const f0 = -Math.sin(a.yaw), f1 = -Math.cos(a.yaw), r0 = -f1, r1 = f0, dx = cam.x - a.x, dz = cam.z - a.z, l = Math.hypot(dx, dz) || 1, face = (dx * f0 + dz * f1) / l, two = a.wid > 1.4 ? a.wid * .34 : 0, hy = a.len > 7 ? 1 : .8, n = Math.max(night, a.wrong ? .5 : 0); if (face > .05) for (const s of two ? [1, -1] : [0]) glow.put(a.x + f0 * a.len * .5 + r0 * s * two, a.y + hy, a.z + f1 * a.len * .5 + r1 * s * two, 1, .9, .7, 1.5 * face ** 1.5 * n); else for (const s of two ? [1, -1] : [0]) glow.put(a.x - f0 * a.len * .5 + r0 * s * two * 1.2, a.y + hy, a.z - f1 * a.len * .5 + r1 * s * two * 1.2, 1, .10, .05, (.35 + a.brake * .8) * n); if (l < 150) glow.pool(a.x + f0 * (a.len * .5 + 5), a.y, a.z + f1 * (a.len * .5 + 5), a.yaw, a.pitch, (two ? 1 : .6) * night); }
     }

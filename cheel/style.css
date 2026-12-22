@@ -36,6 +36,7 @@ body.play #intro,body.photo #hud,body.photo #tools,body.photo #pads{opacity:0;vi
 .mark{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:7px;font-size:14px;font-weight:700;will-change:transform;white-space:nowrap}
 .mark i{width:15px;height:15px;rotate:45deg;background:var(--haldi);box-shadow:0 0 0 2px var(--tissue),0 2px 8px rgba(35,24,19,.6)}
 .mark.nest i{background:var(--rani)}.mark.lift i{background:var(--tota)}.mark.sight i{background:#1590a6}
+#aim{position:absolute;left:-9px;top:-9px;width:18px;height:18px;opacity:0;transition:opacity .3s}#aim::before{content:"";position:absolute;inset:0;rotate:45deg;border:2px solid var(--tissue);box-shadow:0 0 5px rgba(35,24,19,.7),inset 0 0 4px rgba(35,24,19,.5)}
 #hint{position:fixed;left:50%;bottom:15vh;translate:-50% 0;width:max-content;max-width:min(560px,88vw);text-align:center;font-size:clamp(17px,2.5vh,21px);font-weight:650;line-height:1.35;text-shadow:var(--shade);pointer-events:none;text-wrap:balance}
 #shout{position:fixed;left:50%;top:17vh;translate:-50% 0;width:max-content;max-width:min(720px,90vw);text-align:center;font-size:clamp(24px,4.4vh,38px);line-height:1.15;text-shadow:var(--shade);pointer-events:none;text-wrap:balance}
 #hint.on,#shout.on{opacity:1}
@@ -91,5 +92,5 @@ button.main:hover{background:#b91a58}
   .cols{grid-template-columns:1fr}#menu{padding:22px 20px}#menu h2{font-size:28px;margin-bottom:14px}
   #fly{width:112px;height:112px}#fly span{font-size:31px}
 }
-@media(max-height:480px){#hint{top:auto;bottom:12vh}#intro{bottom:28px}#intro h1 span{font-size:34vh}#fly{position:absolute;left:min(60vw,440px);bottom:40px}#shout{top:14vh}}
+@media(max-height:480px){#hint{top:auto;bottom:12vh;font-size:16px;max-width:46vw}#intro{bottom:28px}#intro h1 span{font-size:34vh}#fly{position:absolute;left:min(60vw,440px);bottom:40px}#shout{top:14vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

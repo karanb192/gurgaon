@@ -10,7 +10,7 @@ export class Sky {
   constructor(scene, renderer, city, o) {
     this.o = o; this.scene = scene; this.city = city; this.hour = 16.9; this.night = 0; this.sunDir = new THREE.Vector3(); this.c = { lo: new THREE.Color(), hi: new THREE.Color(), sun: new THREE.Color() };
     this.sun = new THREE.DirectionalLight('#fff', 3); this.hemi = new THREE.HemisphereLight('#fff', '#888', 1); scene.add(this.sun, this.sun.target, this.hemi); scene.fog = new THREE.Fog('#ccc', 10, o.range);
-    if (o.shadows) { const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(o.shadowMap, o.shadowMap); const r = this.R = o.shadowR; Object.assign(s.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 700 }); s.shadow.bias = -.0004; s.shadow.normalBias = .05; }
+    if (o.shadows) { const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(o.shadowMap, o.shadowMap); const r = this.R = o.shadowR; Object.assign(s.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 700 }); s.shadow.bias = -.0004; s.shadow.normalBias = .025; }
     const u = this.u = { lo: { value: this.c.lo }, hi: { value: this.c.hi }, sunC: { value: this.c.sun }, dir: { value: new THREE.Vector3() }, night: { value: 0 }, t: { value: 0 } };
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: u,
       vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position*100.,1.);gl_Position=p;}',
