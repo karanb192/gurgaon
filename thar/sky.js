@@ -19,7 +19,7 @@ export class Sky {
         void main(){vec3 v=normalize(d);float y=max(v.y,0.),s=max(dot(v,dir),0.);vec3 c=mix(lo,hi,1.-exp(-y*3.6));
           c+=sunC*(pow(s,6.)*.16+pow(s,60.)*.22)*(1.-night)*smoothstep(-.12,.05,dir.y);
           vec2 q=v.xz/(y+.18);float w=n(q*1.3+t*.003)*.6+n(q*3.1+7.)*.3+n(q*8.)*.12;w=smoothstep(.52,.95,w)*smoothstep(.04,.3,y);c=mix(c,mix(lo*1.05,sunC,.25)*(1.-night*.75)+.02,w*.42);
-          float disc=smoothstep(.99925,.99965,s);c+=sunC*disc*(night>.7?1.4:7.)*smoothstep(-.03,.03,v.y);
+          float disc=smoothstep(.99962,.99978,s);c+=sunC*disc*(night>.7?1.4:3.2)*smoothstep(-.03,.03,v.y);
           if(night>.3){vec2 g=v.xz/(1.+v.y)*190.;vec2 id=floor(g);float r=h(id);float st=step(.985,r)*smoothstep(.5,.1,length(fract(g)-.5));c+=vec3(.75,.82,1.)*st*(night-.3)*smoothstep(.12,.5,v.y)*(.4+.6*h(id+3.))*.8;}
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>

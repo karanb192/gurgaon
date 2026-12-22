@@ -19,7 +19,7 @@ export function laneOffset(r, lane) {
 export class World {
   constructor(city) {
     this.city = city; this.cells = new Map(); this.near = { x: 1e9, z: 1e9, solids: [], bumps: [] }; this.removed = new Set();
-    this.roads = city.roads; this._deckH = {}; for (const r of city.roads) if (r.bridge) this._deckH[r.id] = r.off[0]; this._index(); this.flattened = this._flattenCulverts(); this.welded = this._weld(); this.opened = this._openRoads(); this._seed();
+    this.roads = city.roads; this._deckH = {}; for (const r of city.roads) if (r.bridge) this._deckH[r.id] = r.off[0]; this._index(); this.flattened = this._flattenCulverts(); this.welded = this._weld(); this.levelled = this._level(); this.opened = this._openRoads(); this._seed();
   }
 
   // ---- graph: which roads meet at a vertex
@@ -82,6 +82,23 @@ export class World {
         }
         if (moved) { n++; this._relax(queue); }
       }
+    }
+    return n;
+  }
+  // Two surfaces that share the same strip of tarmac at slightly different heights make a wedge that throws a car. Bring the
+  // lower one up until they part, and smooth the few places where the map drops a road by metres within one segment.
+  _level() {
+    const R = this.roads, cell = (x, z) => Math.floor(x / 60) * 4096 + Math.floor(z / 60); let n = 0;
+    for (let pass = 0; pass < 5; pass++) {
+      const up = new Set(); for (const r of R) for (let i = 0; i < r.n; i++) if (r.off[i]) { const x = r.pts[i * 2], z = r.pts[i * 2 + 1]; for (const p of [-14, 14]) for (const q of [-14, 14]) up.add(cell(x + p, z + q)); }
+      let hit = 0; for (const a of R) for (let j = 0; j < a.n; j++) {
+        if (!up.has(cell(a.pts[j * 2], a.pts[j * 2 + 1]))) continue;
+        const s = Math.min(j, a.n - 2), ax = a.pts[s * 2 + 2] - a.pts[s * 2], az = a.pts[s * 2 + 3] - a.pts[s * 2 + 1], al = Math.hypot(ax, az) || 1, x = a.pts[j * 2], z = a.pts[j * 2 + 1]; let best = null;
+        this.city._eachSeg(x, z, 1, (q, i, t, d, dx, dz, L) => { if (q === a || d > q.width / 2 + .4 || Math.abs(dx * ax + dz * az) / (L * al) < .7) return; const h = q.off[i] + (q.off[i + 1] - q.off[i]) * t, g = h - a.off[j]; if (g > .22 && g < 2.6 && (best === null || h > best)) best = h; });
+        if (best !== null) { const Q = []; this._setNode(a, j, best, Q); this._relax(Q); hit++; }
+        if (j < a.n - 1) { const L = a.cum[j + 1] - a.cum[j], d = Math.abs(a.off[j + 1] - a.off[j]); if (d > .5 && d / (L || 1) > .12) { const k = Math.abs(a.off[j]) > Math.abs(a.off[j + 1]) ? j : j + 1; this._relax([[a, k]]); hit++; } }
+      }
+      n += hit; if (!hit) break;
     }
     return n;
   }
@@ -149,7 +166,7 @@ export class World {
       if (r.rank >= 5 && r.rank <= 7) every(60, 13, (t, k) => { if (rnd(r.id, k, 65) > .4) return; const p = at(t, (rnd(r.id, k, 66) - .5) * r.width * .7); c.potholes.push({ kind: 'hole', x: p.x, z: p.z, r: .55 + rnd(k, r.id, 67) * .6, y: city.roadY(r, i, t, p.x, p.z), a: rnd(k, r.id, 68) * 6 }); });
       // hoardings
       if (r.rank <= 3 && !lastBoard) every(r.rank < 2 ? 300 : 380, 90 + rnd(r.id, 7) * 120, (t, k) => {
-        const side = r.oneway ? -1 : (rnd(r.id, k, 44) < .5 ? 1 : -1); for (const d of [w + 7.5, w + 11, w + 5]) { const p = at(t, side * d); if (this._onRoad(p.x, p.z, null, 5.2) || !this.clear(p.x, p.z, 5.5, 0)) continue; lastBoard = true; c.boards.push({ x: p.x, z: p.z, yaw: Math.atan2(-ux, -uz) + (side < 0 ? 0 : Math.PI) + side * -.0 + (side < 0 ? -.38 : -.38), text: Math.floor(rnd(r.id, k, 45) * 1e6) }); solid({ kind: 'pole', x: p.x, z: p.z, r: .35, y0: city.ground(p.x, p.z) - 1, y1: city.ground(p.x, p.z) + 11 }); return; }
+        const side = r.oneway ? -1 : (rnd(r.id, k, 44) < .5 ? 1 : -1); for (const d of [w + 7.5, w + 11, w + 5]) { const p = at(t, side * d); if (this._onRoad(p.x, p.z, null, 5.2) || !this.clear(p.x, p.z, 5.5, 0)) continue; lastBoard = true; c.boards.push({ x: p.x, z: p.z, yaw: Math.atan2(-ux, -uz) + (side < 0 ? Math.PI : 0) + .24, text: Math.floor(rnd(r.id, k, 45) * 1e6) }); solid({ kind: 'pole', x: p.x, z: p.z, r: .35, y0: city.ground(p.x, p.z) - 1, y1: city.ground(p.x, p.z) + 11 }); return; }
       });
       // heaps of construction rubble: officially a nuisance, unofficially a ramp
       if (r.rank >= 3 && r.rank <= 14 && nearEnd > 10) every(r.cls === 'track' ? 150 : 520, 50 + rnd(r.id, 8) * 100, (t, k) => {

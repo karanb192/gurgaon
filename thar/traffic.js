@@ -25,7 +25,7 @@ export class Traffic {
   }
   clear() { this.list.length = 0; this.cands.length = 0; this.ct = 0; }
   _candidates(x, z) {
-    const R = this.range, out = this.cands; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .25][r.rank]; if (!w) return; sum += w; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 420);
+    const R = this.range, out = this.cands; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .25][r.rank]; if (!w) return; const g = (r === this.mine ? 3 : 1) * (d < 130 ? 1.5 : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 700);
   }
   spawn(x, z, near, cam) {
     const L = this.cands, n = L.length / 4; if (!n) return; const q = this.rand() * this.sum; let a = 0, b = n - 1; while (a < b) { const m = a + b >> 1; if (L[m * 4] < q) a = m + 1; else b = m; } const r = L[a * 4 + 1], i = L[a * 4 + 2], px = r.pts[i * 2], pz = r.pts[i * 2 + 1], d = Math.hypot(px - x, pz - z);
@@ -53,7 +53,7 @@ export class Traffic {
   }
   /** car: the player's Vehicle. blocks: cows. cam: {x,z,f} hides spawning. */
   update(dt, car, blocks, cam, instant) {
-    this.t += dt; const W = this.w.city, L = this.list, R = this.range; this.ct -= dt; if (this.ct <= 0 || !this.cands.length) { this.ct = 1.6; this._candidates(car.x, car.z); }
+    this.t += dt; const W = this.w.city, L = this.list, R = this.range; this.ct -= dt; if (this.ct <= 0 || !this.cands.length) { this.ct = 1.6; if (car.road) this.mine = car.road; this._candidates(car.x, car.z); }
     const want = Math.round(this.max * this.busy * (.25 + .75 * this.density)); if (instant) for (let i = 0; i < 400 && L.length < want; i++) this.spawn(car.x, car.z, 24); else for (let i = 0; i < 3 && L.length < want; i++) this.spawn(car.x, car.z, 80, cam);
     const me = { x: car.x, z: car.z, y: car.y, vx: car.vx, vz: car.vz, len: 4.1, wid: 1.9, me: true };
     for (let q = L.length - 1; q >= 0; q--) {

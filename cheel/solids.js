@@ -6,7 +6,7 @@ export const RV = .5, RH = 1.05; // body radius up and down, wing room at the si
 
 export class Solids {
   constructor(city) {
-    this.city = city; this.rail = new Map(); this.posts = new Map(); this.boxes = [];
+    this.city = city; this.rail = new Map(); this.posts = new Map(); this.perches = [];
     const put = (m, x0, z0, x1, z1, r, o) => { for (let j = Math.floor((Math.min(z0, z1) - r) / C); j <= Math.floor((Math.max(z0, z1) + r) / C); j++) for (let i = Math.floor((Math.min(x0, x1) - r) / C); i <= Math.floor((Math.max(x0, x1) + r) / C); i++) { const k = (j + 512) * 1024 + i + 512; let l = m.get(k); if (!l) m.set(k, l = []); l.push(o); } };
     for (const line of city.metroLines) {
       const p = line.pts; let gap = 20;
@@ -46,8 +46,9 @@ export class Solids {
     const o = this.column(x, z); let y = o.top, kind = o.road ? 'road' : 'ground', id = -1;
     if (o.low !== null) { if (o.slab && feet > o.g - .3) { y = o.g + .1; kind = 'road'; } else { y = o.low; kind = 'under'; } }
     for (const d of o.decks) if (d > y && d < feet + .5) { y = d; kind = 'bridge'; }
-    const b = this.city.buildingAt(x, z); if (b >= 0) { const t = this.city.top(b); if (feet > t - .5 && t > y) { y = t; kind = 'roof'; id = b; } }
+    const b = this.city.buildingAt(x, z, feet + .5); if (b >= 0) { const t = this.city.top(b); if (feet > t - .5 && t > y) { y = t; kind = 'roof'; id = b; } }
     for (const q of this.rail.get(key(x, z)) || []) { const t = clamp(((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.L2, 0, 1), d = Math.hypot(x - q.ax - q.dx * t, z - q.az - q.dz * t), top = q.ay + q.dy * t + .75; if (d < 2.4 && feet > top - .5 && top > y) { y = top; kind = 'rail'; } }
+    for (const q of this.perches) if (feet > q.y - .5 && q.y > y && Math.hypot(x - q.x, z - q.z) < q.r) { y = q.y; kind = q.kind; }
     return { y, kind, id };
   }
   /** Flat slabs near a point, each with a top, an underside and a way out sideways. */
@@ -71,7 +72,7 @@ export class Solids {
   }
   /** Is a small body at this point inside something? Used to refuse a step, and by the tests. */
   blocked(x, y, z, r = .35) {
-    const c = this.city, b = c.buildingAt(x, z); if (b >= 0 && y - r < c.top(b) - .02 && y > c.b.base[b] - 3) return 'building';
+    const c = this.city, b = c.buildingAt(x, z, y + r); if (b >= 0 && y - r < c.top(b) - .02 && y > c.b.base[b] - 3) return 'building';
     let hit = null; this._slabs(x, z, (lo, hi, side) => { if (side > -.05 && y + r > lo + .02 && y - r < hi - .02) hit = 'deck'; }); if (hit) return hit;
     for (const q of this.posts.get(key(x, z)) || []) if (y - r < q.top && this._post(q, x, z, .1)) return 'post';
     const s = this.column(x, z); if (y - r < (s.low !== null ? s.low : s.g) - .06) return 'ground';

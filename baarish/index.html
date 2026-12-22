@@ -1,1 +1,60 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Baarish</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#333}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}</style></head><body><canvas id="c"></canvas><script type="module" src="main.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Baarish: it rained on Gurgaon again</title>
+<meta name="description" content="Make it rain on the real map of Gurgaon, watch where the water goes, then spend fifty crore trying to stop it.">
+<meta property="og:title" content="Baarish: it rained on Gurgaon again">
+<meta property="og:description" content="Real terrain, real underpasses, real water physics. Fifty crore to keep nine chowks open.">
+<meta name="theme-color" content="#1d5f9f">
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="load">
+<canvas id="c" aria-label="Gurgaon in the rain. Drag to move, right-drag or two fingers to turn, scroll or pinch to zoom."></canvas>
+<div id="staffs" aria-hidden="true"></div>
+<div id="cursor" hidden></div>
+
+<section id="title" class="board">
+  <h1><span lang="hi">बारिश</span> Baarish</h1>
+  <p class="lead">Twenty minutes of rain. Nine underpasses. One city, surprised every single year.</p>
+  <div class="row"><button id="b-daily" class="big">Play today's storm</button></div>
+  <div class="row"><button id="b-pick">Pick another storm</button><button id="b-cloud">Just make it rain</button></div>
+  <div id="storms" hidden></div>
+  <p class="small">A toy, not a forecast. The land is real satellite elevation, smoothed, and the city below ground is mostly guesswork. Do not plan your evening with it, or a city.</p>
+</section>
+
+<header id="hud" class="board">
+  <div class="who"><strong id="h-name"></strong><span id="h-clock"></span></div>
+  <canvas id="h-rain" width="440" height="68"></canvas>
+  <p id="h-say"></p>
+  <div class="row" id="h-speed"><button data-s="0" aria-label="Pause">Pause</button><button data-s="1">Play</button><button data-s="4">Fast</button></div>
+</header>
+
+<p id="tick" role="status"></p>
+<div id="dock" class="tarp">
+  <p id="d-say"></p>
+  <div id="tools"></div>
+  <div id="purse"><b id="p-left"></b><span id="p-note"></span></div>
+  <div class="row"><button id="b-undo">Undo</button><button id="b-go" class="big">Let it rain</button></div>
+</div>
+
+<nav id="corner"><button id="b-menu">Menu</button><button id="b-map" aria-pressed="false">Flood map</button><button id="b-sound" aria-pressed="true">Sound on</button></nav>
+
+<section id="result" class="board" hidden>
+  <div class="tape"></div>
+  <p class="regret" lang="hi">असुविधा के लिए खेद है</p>
+  <h2 id="r-head"></h2>
+  <p id="r-line" class="lead"></p>
+  <div id="r-staffs"></div>
+  <div id="r-drive"></div>
+  <div class="row"><button id="b-again" class="big">Change the plan</button><button id="b-share">Copy result</button><button id="b-photo">Save picture</button><button id="b-next">Another storm</button></div>
+  <p id="r-note" class="small" role="status"></p>
+</section>
+
+<div id="load"><span lang="hi">बारिश</span><i></i><p id="l-say">Filling the clouds</p></div>
+<p id="credit">Map data © OpenStreetMap contributors, Overture Maps Foundation. Terrain: Copernicus and others, smoothed. Building heights mostly estimated.</p>
+<script type="module" src="boot.js"></script>
+</body>
+</html>
