@@ -31,9 +31,21 @@ export class Solids {
       }
     }
   }
+  /** The column of earth and road at a point. One answer for every height, so a wall never comes and goes with the bird's own height.
+   *  g = top of the soil, low = the sunken road when the soil is dug away (else null), slab = the lid over a tunnel, decks = roads in the air. */
+  column(x, z) {
+    const c = this.city, o = this._col ||= { decks: [] }, cut = c.isCut(x, z); o.g = c.ground(x, z); o.top = o.g; o.low = null; o.slab = false; o.decks.length = 0; o.road = false;
+    c._eachSeg(x, z, 0, (r, i, t, d) => {
+      if (d > r.width / 2 + (cut ? 1 : 0)) return; const f = r.off[i] + (r.off[i + 1] - r.off[i]) * t; if (f < -.3 && !cut && !r.tunnel) return; const y = c.roadY(r, i, t, x, z);
+      if (r.tunnel) o.slab = true; if (f < -.3) o.low = o.low === null ? y : Math.max(o.low, y); else if (f > .3) o.decks.push(y); else { o.top = Math.max(o.top, y); o.road = true; }
+    });
+    return o;
+  }
   /** Highest thing to stand on at or just under this height. Returns {y, kind, id}. */
   floor(x, z, feet) {
-    const s = this.city.surface(x, z, feet - .8); let y = s.y, kind = s.kind, id = -1;
+    const o = this.column(x, z); let y = o.top, kind = o.road ? 'road' : 'ground', id = -1;
+    if (o.low !== null) { if (o.slab && feet > o.g - .3) { y = o.g + .1; kind = 'road'; } else { y = o.low; kind = 'under'; } }
+    for (const d of o.decks) if (d > y && d < feet + .5) { y = d; kind = 'bridge'; }
     const b = this.city.buildingAt(x, z); if (b >= 0) { const t = this.city.top(b); if (feet > t - .5 && t > y) { y = t; kind = 'roof'; id = b; } }
     for (const q of this.rail.get(key(x, z)) || []) { const t = clamp(((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.L2, 0, 1), d = Math.hypot(x - q.ax - q.dx * t, z - q.az - q.dz * t), top = q.ay + q.dy * t + .75; if (d < 2.4 && feet > top - .5 && top > y) { y = top; kind = 'rail'; } }
     return { y, kind, id };
@@ -62,9 +74,11 @@ export class Solids {
     const c = this.city, b = c.buildingAt(x, z); if (b >= 0 && y - r < c.top(b) - .02 && y > c.b.base[b] - 3) return 'building';
     let hit = null; this._slabs(x, z, (lo, hi, side) => { if (side > -.05 && y + r > lo + .02 && y - r < hi - .02) hit = 'deck'; }); if (hit) return hit;
     for (const q of this.posts.get(key(x, z)) || []) if (y - r < q.top && this._post(q, x, z, .1)) return 'post';
-    const s = c.surface(x, z, y - r - .8); if (y - r < s.y - .06) return 'ground';
+    const s = this.column(x, z); if (y - r < (s.low !== null ? s.low : s.g) - .06) return 'ground';
     return null;
   }
+  /** No room to turn here: something solid within a few wingspans on three or more sides. */
+  tight(x, y, z) { let n = 0; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, s = Math.sin(a), c = Math.cos(a); if (this.blocked(x + s * 2.5, y - .3, z + c * 2.5, .5) || this.blocked(x + s * 5.5, y - .3, z + c * 5.5, .5)) n++; } return n > 2; }
   /** Move a body from p to (x,y,z). Mutates p; hits get {nx,ny,nz} normals. Returns the floor it touched, or null. */
   move(p, x, y, z, hits) {
     const c = this.city; let floor = null;
@@ -76,8 +90,8 @@ export class Solids {
       else { x += nx * inn; z += nz * inn; hits.push({ x: nx, y: 0, z: nz, kind: 'wall' }); }
     });
     const f = this.floor(x, z, y - RV);
-    if (y < f.y + RV) { if (f.y + RV - y < 1.1) { y = f.y + RV; floor = f.kind; } else { hits.push({ x: 0, y: 0, z: 0, kind: 'stop' }); return null; } }
-    if (this.blocked(x, y, z)) { hits.push({ x: 0, y: 0, z: 0, kind: 'stop' }); return null; }
+    if (y < f.y + RV) { if (f.y + RV - y < 1.1) { y = f.y + RV; floor = f.kind; } else { const up = !this.blocked(p.x, y, p.z) && !this.blocked(p.x, (y + p.y) / 2, p.z, .1); if (up) p.y = y; hits.push({ x: 0, y: 0, z: 0, kind: 'stop', up }); return null; } }
+    if (this.blocked(x, y, z) || this.blocked((x + p.x) / 2, (y + p.y) / 2, (z + p.z) / 2, .1)) { const up = !this.blocked(p.x, y, p.z) && !this.blocked(p.x, (y + p.y) / 2, p.z, .1); if (up) p.y = y; hits.push({ x: 0, y: 0, z: 0, kind: 'stop', up }); return null; }
     p.x = x; p.y = y; p.z = z; return floor;
   }
 }

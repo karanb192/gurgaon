@@ -10,7 +10,7 @@ export class Flight {
   constructor(air, solids) {
     this.air = air; this.solids = solids; this.p = { x: 0, y: 200, z: 0 }; this.v = { x: 0, y: 0, z: -12 }; this.w = { x: 0, y: 0, z: 0 };
     this.bank = 0; this.roll = 0; this.tuck = 0; this.cl = .5; this.load = 1; this.V = 12; this.gamma = 0; this.heading = 0; // heading 0 = north (-z), growing clockwise
-    this.strength = FULL; this.cap = FULL; this.flapping = 0; this.perched = null; this.stun = 0; this.weight = 0; this.t = 0; this.events = []; this.turned = 0; this.paid = 0; this.airWork = 0; this.floorT = 0; this.spent = false; this.rest = 0;
+    this.strength = FULL; this.cap = FULL; this.flapping = 0; this.perched = null; this.stun = 0; this.weight = 0; this.t = 0; this.events = []; this.turned = 0; this.paid = 0; this.airWork = 0; this.floorT = 0; this.spent = false; this.rest = 0; this.jam = 0;
   }
   put(x, y, z, heading = this.heading, speed = TRIM) {
     Object.assign(this.p, { x, y, z }); this.heading = heading; this.v.x = Math.sin(heading) * speed; this.v.z = -Math.cos(heading) * speed; this.v.y = -.8; this.bank = this.roll = this.tuck = 0; this.perched = null; this.V = speed; this.stun = 0;
@@ -20,7 +20,7 @@ export class Flight {
   /** input: x -1..1 lean, y -1..1 nose (up is up), flap, dive */
   step(dt, input) {
     this.t += dt; this.events.length = 0; const { p, v } = this;
-    if (this.stun > 0) this.stun -= dt;
+    if (this.stun > 0) this.stun -= dt; this.jam = Math.max(0, this.jam - dt * .9);
     if (this.perched) return this._perch(dt, input);
     const a = this.air.at(p.x, p.y, p.z, this.w);
     let ax = v.x - a.x, ay = v.y - a.y, az = v.z - a.z, V = Math.hypot(ax, ay, az) || .001;
@@ -57,6 +57,8 @@ export class Flight {
       v.x += dx * F * dt; v.y += dy * F * dt; v.z += dz * F * dt; const work = .5 * (v.x * v.x + v.y * v.y + v.z * v.z) - b, cost = Math.max(work, POWER * .8 * dt); this.strength -= cost; this.paid += Math.max(0, work); this.rest = 0;
       if (this.strength <= 0) { this.strength = 0; this.spent = true; this.events.push({ type: 'tired' }); }
     } else { this.rest += dt; if (this.rest > .8) this.strength = Math.min(this.cap, this.strength + FULL / 58 * dt * (a.y > .6 ? 1.6 : 1)); if (this.strength > this.cap * .18) this.spent = false; }
+    // ---- jammed in a gap too narrow to fly in: beat straight up out of it, and pay for the climb
+    if (this.jam > .5 && flap && this.strength > 0) { const b = .5 * (v.x * v.x + v.y * v.y + v.z * v.z), q = Math.exp(-6 * dt); v.x *= q; v.z *= q; if (v.y < 3.4) v.y = Math.min(3.4, v.y + 34 * dt); const work = Math.max(0, .5 * (v.x * v.x + v.y * v.y + v.z * v.z) - b); this.strength -= work; this.paid += work; this.jam = Math.max(this.jam, .52); this.climbT = (this.climbT || 0) + dt; if (this.climbT > .5 && !this.solids.tight(p.x, p.y, p.z)) { this.jam = 0; this.climbT = 0; } } else this.climbT = 0;
     // ---- gravity, with the height change taken from the mean speed so the trade is exact
     const y0 = v.y; v.y -= G * dt; const x1 = p.x + v.x * dt, y1 = p.y + (y0 + v.y) * .5 * dt, z1 = p.z + v.z * dt, py = p.y;
     this._land(x1, y1, z1, py, dt, input);
@@ -68,9 +70,9 @@ export class Flight {
     const { p, v } = this, hits = this._h ||= []; hits.length = 0; const k0 = .5 * (v.x * v.x + v.y * v.y + v.z * v.z) + G * y, wasY = y;
     const floor = this.solids.move(p, x, y, z, hits);
     for (const h of hits) {
-      if (h.kind === 'stop') { const s = Math.hypot(v.x, v.z); this._bump(s); const q = s > .1 ? 1.4 / s : 0; v.x *= -Math.min(.25, q); v.z *= -Math.min(.25, q); v.y = Math.min(v.y, 0) * .5; continue; }
+      if (h.kind === 'stop') { this.jam = Math.min(1.2, this.jam + .3); const s = Math.hypot(v.x, v.z); this._bump(s); const q = s > .1 ? 1.4 / s : 0; v.x *= -Math.min(.25, q); v.z *= -Math.min(.25, q); if (!h.up) v.y = Math.min(v.y, 0) * .5; continue; }
       const d = v.x * h.x + v.y * h.y + v.z * h.z; if (d >= 0) continue; const s = Math.hypot(v.x, v.y, v.z); v.x -= h.x * d * 1.1; v.y -= h.y * d * 1.1; v.z -= h.z * d * 1.1;
-      if (h.kind === 'wall') { // glance off along the wall and keep some of the speed
+      if (h.kind === 'wall') { this.jam = Math.min(1.2, this.jam + .12); // glance off along the wall and keep some of the speed
         const tx = -h.z, tz = h.x, vt = v.x * tx + v.z * tz, keep = s * .62; let sg = Math.sign(vt) || 1; if (Math.abs(vt) < .15 * s) sg = Math.sign((Math.cos(this.heading) * tx + Math.sin(this.heading) * tz) * (this.bank || 1)) || 1;
         if (Math.abs(vt) < keep) { const y2 = v.y * .6, hv = Math.sqrt(Math.max(0, keep * keep - y2 * y2)); v.x = tx * sg * hv + h.x * .9; v.z = tz * sg * hv + h.z * .9; v.y = y2; }
       }
@@ -90,6 +92,6 @@ export class Flight {
     if (this.perchT < .35 || !(input.flap || input.dive || input.y > .5)) return;
     // leap: the clearest way out nearest to where the bird is looking
     let best = -1e9, H = this.heading; for (let i = 0; i < 24; i++) { const o = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 15 * D2R, h = this.heading + o; let d = 0; while (d < 30 && !this.solids.blocked(p.x + Math.sin(h) * (d + 1.5), p.y + 1 + d * .35, p.z - Math.cos(h) * (d + 1.5), .6)) d += 1.5; const q = d - Math.abs(o) * 5; if (q > best) { best = q; H = h; } }
-    this.heading = H; const s = 5.5, e = .5 * (s * s + 25); if (this.strength < e) return; this.strength -= e; this.paid += e; v.x = Math.sin(H) * s; v.z = -Math.cos(H) * s; v.y = 5; this.perched = null; this.floorT = 0; this.flapping = 1; this.rest = 0; this.events.push({ type: 'leap' });
+    this.heading = H; if (best < 5) { this.jam = 1.2; this.strength = Math.max(0, this.strength - 6); this.paid += 6; v.x = v.z = 0; v.y = 3.4; this.perched = null; this.floorT = 0; this.flapping = 1; this.rest = 0; this.events.push({ type: 'leap' }); return; } const s = 5.5, e = .5 * (s * s + 25); if (this.strength < e) return; this.strength -= e; this.paid += e; v.x = Math.sin(H) * s; v.z = -Math.cos(H) * s; v.y = 5; this.perched = null; this.floorT = 0; this.flapping = 1; this.rest = 0; this.events.push({ type: 'leap' });
   }
 }

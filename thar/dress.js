@@ -1,0 +1,100 @@
+// Draws the street furniture world.js scatters: cows, parked cars, tea stalls, breakers, hoardings. Instanced, near the car only.
+import * as THREE from '../vendor/three.js';
+import * as M from './models.js';
+import { CELL, rnd } from './world.js';
+
+const CARS = ['#d8d6cf', '#b9bcbd', '#8f9497', '#2a2d31', '#d8d6cf', '#7d1d20', '#2f4468', '#c9c3b2', '#5a3a2c', '#e6e3da'], COWS = ['#ece6d8', '#e5dccb', '#c9b596', '#8a6f55', '#6a5240', '#d8cbb4'], DOGS = ['#b08a5a', '#8c6a44', '#cbb490', '#3a302a'], CLOTH = ['#c8472e', '#3f7fa6', '#d9a62e', '#4e7f52', '#8f4a86', '#d8d2c2', '#5b6b8c', '#b3305a', '#e2dccb'];
+const pick = (a, r) => a[Math.min(a.length - 1, r * a.length | 0)];
+
+/** Growable instanced mesh with paint colour and a state vec4. */
+export class Herd {
+  constructor(scene, shape, mat, cap, shadow = true) {
+    const g = shape.isBufferGeometry ? shape : shape.geometry(); this.mesh = new THREE.InstancedMesh(g, mat, cap); this.cap = cap; this.n = 0; this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.receiveShadow = true;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); this.state = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); g.setAttribute('state', this.state); this.mesh.count = 0; scene.add(this.mesh);
+  }
+  begin() { this.n = 0; }
+  put(x, y, z, yaw, col, pitch = 0, roll = 0, sx = 1, sy = sx, sz = sx, st) {
+    if (this.n >= this.cap) return -1; const k = this.n++; E.set(pitch, yaw, roll, 'YXZ'); Q.setFromEuler(E); X.compose(P.set(x, y, z), Q, S.set(sx, sy, sz)); X.toArray(this.mesh.instanceMatrix.array, k * 16);
+    if (col) { C.set(col); this.mesh.instanceColor.setXYZ(k, C.r, C.g, C.b); } if (st) this.state.setXYZW(k, st[0], st[1], st[2], st[3]); return k;
+  }
+  end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor.needsUpdate = this.state.needsUpdate = true; }
+}
+const E = new THREE.Euler(), Q = new THREE.Quaternion(), X = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+
+export class Dress {
+  constructor(scene, world, mat, models, o) {
+    this.w = world; this.o = o; this.range = o.range; const H = (s, n, sh) => new Herd(scene, s, mat, n, sh); const k = o.density;
+    this.h = { hatch: H(models.hatch.shape, 160 * k), sedan: H(models.sedan.shape, 160 * k), suv: H(models.suv.shape, 120 * k), auto: H(models.auto.shape, 50), scooter: H(M.parkedBike(), 90 * k), cow: H(M.cow(false), 90), cowSit: H(M.cow(true), 60), head: H(M.cowHead(), 150), chai: H(M.stall(true), 40), cart: H(M.stall(false), 40), a: H(M.person({ kurta: true }), 90), b: H(M.person({ arms: 'fold' }), 90), c: H(M.person({ sari: true }), 90), dog: H(M.dog(), 60), bar: H(M.barricade(), 30), brk: H(M.breaker(true), 80, false), brk2: H(M.breaker(false), 80, false), heap: H(M.heap(), 60), hole: H(M.pothole(), 90, false), lamp: H(M.lampPost(), 260 * k), frame: H(M.boardFrame(), 30) };
+    this.boards = boardMesh(scene, o.boards); this.cows = []; this.people = []; this.dogs = []; this.at = { x: 1e9, z: 1e9 }; this.todo = []; this.ownLamps = !('detail' in world.city.opts); this.t = 0; this.dirty = true;
+  }
+  /** Build a few missing cells per frame, nearest first, then refill the instances when the car has moved on. */
+  update(x, z, dt, budget = 2.5) {
+    this.t += dt; if (Math.hypot(x - this.at.x, z - this.at.z) > 30) { this.at = { x, z }; const W = this.w, h = W.city.half, f = v => Math.max(0, Math.min(W.G - 1, (v + h) / CELL | 0)), R = this.range; this.list = []; for (let j = f(z - R); j <= f(z + R); j++) for (let i = f(x - R); i <= f(x + R); i++) { const cx = (i + .5) * CELL - h, cz = (j + .5) * CELL - h, d = Math.hypot(cx - x, cz - z); if (d < R + 60) this.list.push([d, j * W.G + i]); } this.list.sort((a, b) => a[0] - b[0]); this.todo = this.list.filter(l => !W.cells.has(l[1])); this.dirty = true; }
+    const t0 = performance.now(); while (this.todo.length && performance.now() - t0 < budget) { this.w.cell(this.todo.shift()[1]); this.dirty = true; }
+    if (this.dirty && (!this.todo.length || this.t - (this.last || 0) > .4)) { this.last = this.t; this.dirty = false; this._fill(); }
+  }
+  warm(x, z) { this.update(x, z, 0, 1e9); }
+  _fill() {
+    const h = this.h, H = Object.values(h), city = this.w.city; for (const k of H) if (k !== h.head && k !== h.dog && k !== h.a && k !== h.b && k !== h.c && k !== h.cow && k !== h.cowSit) k.begin(); this.boards.begin(); this.cows.length = this.people.length = this.dogs.length = 0;
+    for (const [d, id] of this.list) {
+      const c = this.w.cells.get(id); if (!c) continue;
+      if (d < 330) for (const p of c.parked) { const t = p.type, y = city.surface(p.x, p.z, city.ground(p.x, p.z) + 1).y, k = t < .3 ? h.hatch : t < .5 ? h.sedan : t < .66 ? h.suv : t < .72 ? h.auto : h.scooter; p.len = k === h.scooter ? 1.8 : 4; p.y = y; if (k === h.scooter) { const f = [-Math.sin(p.yaw), -Math.cos(p.yaw)]; for (let i = 0; i < 3; i++) k.put(p.x + f[0] * (i * .85 - .85), y, p.z + f[1] * (i * .85 - .85), pick(CARS, rnd(p.id, i)), 0, .14, 1, 1, 1, [0, 0, 0, .3]); for (let i = 0; i < 3; i++) { /* bikes park side-on */ } } else k.put(p.x, y, p.z, p.yaw, pick(CARS, p.tint), 0, 0, 1, 1, 1, [0, 0, 0, .15 + rnd(p.id, 3) * .6]); }
+      for (const b of c.barricades) if (!b.gone) h.bar.put(b.x, city.surface(b.x, b.z, city.ground(b.x, b.z) + 1).y, b.z, b.yaw);
+      for (const s of c.stalls) if (!s.gone) h[s.chai ? 'chai' : 'cart'].put(s.x, city.ground(s.x, s.z), s.z, s.yaw);
+      for (const b of c.bumps) b.kind === 'heap' ? h.heap.put(b.x, b.y, b.z, b.yaw) : h[b.painted ? 'brk' : 'brk2'].put(b.x, b.y, b.z, b.yaw, null, 0, 0, b.w, 1, 1);
+      for (const q of c.potholes) if (d < 240) h.hole.put(q.x, q.y, q.z, q.a, null, 0, 0, q.r, 1, q.r * .8);
+      if (this.ownLamps) for (const l of c.lamps) h.lamp.put(l.x, l.y, l.z, l.yaw, null, 0, 0, 1.6, l.h, 6, [0, 1, 0, 0]);
+      for (const b of c.boards) { h.frame.put(b.x, city.ground(b.x, b.z), b.z, b.yaw); this.boards.put(b, city.ground(b.x, b.z)); }
+      if (d < 300) { this.cows.push(...c.cows); this.people.push(...c.people); this.dogs.push(...c.dogs); }
+    }
+    for (const k of H) if (k !== h.head && k !== h.dog && k !== h.a && k !== h.b && k !== h.c && k !== h.cow && k !== h.cowSit) k.end(); this.boards.end();
+  }
+  /** Things that breathe. car = {x,z,y,speed}, horn = seconds since the horn last sounded. */
+  live(car, dt, horn, on) {
+    const h = this.h, city = this.w.city, t = this.t; for (const k of [h.head, h.dog, h.a, h.b, h.c, h.cow, h.cowSit]) k.begin();
+    for (const c of this.cows) {
+      c.gy ??= city.surface(c.x, c.z, city.ground(c.x, c.z) + 1).y; const dx = car.x - c.x, dz = car.z - c.z, d = Math.hypot(dx, dz); c.fed ??= 0; c.look ??= 0; let want = Math.sin(t * .23 + c.tint * 40) * .5, nod = Math.sin(t * .9 + c.tint * 20) * .08 + (c.sit ? 0 : .22);
+      if (d < 26) { want = Math.atan2(-dx, -dz) - c.yaw; want = Math.atan2(Math.sin(want), Math.cos(want)); want = Math.max(-1.25, Math.min(1.25, want)); nod = -.04; }
+      if (horn < .15 && d < 22 && !c.sit && t > (c.next || 0)) { c.next = t + 1; c.asked = (c.asked || 0) + 1; on('cow', c); if (c.asked >= 3) { c.walk = 3.2; c.asked = 0; c.dir = c.yaw; } }
+      if (c.walk > 0) { c.walk -= dt; const nx = c.x - Math.sin(c.yaw) * .75 * dt, nz = c.z - Math.cos(c.yaw) * .75 * dt; if (!city.collide(nx, nz, 1, 0)) { c.x = nx; c.z = nz; c.gy = city.surface(nx, nz, c.gy + 1).y; } }
+      c.look += (want - c.look) * Math.min(1, dt * 2.4); const col = pick(COWS, c.tint), s = .94 + c.tint * .14, bob = c.walk > 0 ? Math.sin(t * 7) * .025 : 0; (c.sit ? h.cowSit : h.cow).put(c.x, c.gy + bob, c.z, c.yaw, col, 0, bob, s); const f = -.80 * s, hy = (c.sit ? .74 : 1.38) * s; h.head.put(c.x + Math.sin(c.yaw) * f, c.gy + hy + bob, c.z + Math.cos(c.yaw) * f, c.yaw + c.look, col, -nod, 0, s);
+    }
+    this.people.forEach((p, i) => {
+      p.gy ??= city.surface(p.x, p.z, city.ground(p.x, p.z) + 1).y; p.hx ??= p.x; p.hz ??= p.z; const d = Math.hypot(car.x - p.x, car.z - p.z); let yaw = p.yaw, hop = 0;
+      if (d < 4.6 && car.speed > 1.5) { const k = 5.5 * dt / (d || 1); const nx = p.x - (car.x - p.x) * k, nz = p.z - (car.z - p.z) * k; p.x = nx; p.z = nz; hop = Math.abs(Math.sin(t * 14)) * .16; yaw = Math.atan2(car.x - p.x, car.z - p.z); if (!p.shout) { p.shout = 1; on('person', p); } } else if (d > 14) { p.x += (p.hx - p.x) * dt * .6; p.z += (p.hz - p.z) * dt * .6; p.shout = 0; }
+      h['abc'[i % 3]].put(p.x, p.gy + hop, p.z, yaw + Math.sin(t * .5 + i) * .12, pick(CLOTH, p.tint), 0, 0, .93 + (i * 7 % 5) * .03);
+    });
+    for (const g of this.dogs) {
+      g.gy ??= city.surface(g.x, g.z, city.ground(g.x, g.z) + 1).y; g.hx ??= g.x; g.hz ??= g.z; const dx = car.x - g.x, dz = car.z - g.z, d = Math.hypot(dx, dz); let run = 0;
+      if (d < 16 && car.speed > 3 && !(g.tired > 0)) { g.chase = 5; if (!g.bark) { g.bark = 1; on('dog', g); } } if (g.chase > 0) { g.chase -= dt; if (g.chase <= 0) { g.tired = 12; g.bark = 0; } const v = 7.5, side = d < 3.2 ? -1 : d < 4.2 ? 0 : 1; g.x += dx / (d || 1) * v * dt * side; g.z += dz / (d || 1) * v * dt * side; g.yaw = Math.atan2(-dx, -dz); run = 1; g.gy = city.surface(g.x, g.z, g.gy + 1).y; g.woof = (g.woof || 0) - dt; if (g.woof < 0) { g.woof = .35 + Math.random() * .5; on('dog', g); } }
+      else if (g.tired > 0) { g.tired -= dt; const hx = g.hx - g.x, hz = g.hz - g.z, l = Math.hypot(hx, hz); if (l > 1) { g.x += hx / l * 1.6 * dt; g.z += hz / l * 1.6 * dt; g.yaw = Math.atan2(-hx, -hz); run = .4; g.gy = city.surface(g.x, g.z, g.gy + 1).y; } } h.dog.put(g.x, g.gy + Math.abs(Math.sin(t * 13)) * .12 * run, g.z, g.yaw, pick(DOGS, g.tint), Math.sin(t * 13) * .16 * run);
+    }
+    for (const k of [h.head, h.dog, h.a, h.b, h.c, h.cow, h.cowSit]) k.end();
+  }
+  /** Solid things for the car to bump into, close by only. */
+  bodies(x, z, out) {
+    for (const c of this.cows) if (Math.abs(c.x - x) < 8 && Math.abs(c.z - z) < 8) { const b = c.body ||= { kind: 'cow', len: 1.9, wid: .8, mass: 9e5, fixed: true, vx: 0, vz: 0, cow: c }; b.x = c.x; b.z = c.z; b.y = c.gy ?? this.w.city.ground(c.x, c.z); b.yaw = c.yaw; out.push(b); }
+    this.w.around(x, z, 8, c => { for (const p of c.parked) if (Math.abs(p.x - x) < 8 && Math.abs(p.z - z) < 8) { const b = p.body ||= { kind: 'parked', x: p.x, z: p.z, yaw: p.yaw, len: p.type >= .72 ? 2.3 : 4, wid: p.type >= .72 ? .9 : 1.65, mass: 2500, fixed: true, y: this.w.city.ground(p.x, p.z), vx: 0, vz: 0 }; out.push(b); } });
+  }
+}
+
+// ---- hoardings. All invented; any likeness to a real launch in Sector 107 is the market's fault.
+const ADS = [
+  ['#0f3d5c', '#ffd23f', 'READY TO MOVE IN', 'since 2009', 'Skyline Something Heights, Sector 107'], ['#b3231d', '#fff6e0', 'MOMOS', 'Steam or fried. No third option.', 'Next left, then ask anyone'],
+  ['#f2c230', '#1b1b1b', '5 MINUTES FROM EVERYTHING*', '', '*measured at 4 am'], ['#1d6b46', '#ffffff', 'गाय को रास्ता दें', 'She was here first', 'Issued in the public interest, by the cow'],
+  ['#e8e2d2', '#1d3557', '3 BHK FROM ₹4.9 CR', 'Parking from ₹4.9 cr', 'Lift included on select floors'], ['#5a2a6b', '#ffe08a', 'GYM', 'First month free. Nobody has seen month two.', ''],
+  ['#ffffff', '#c2271f', 'THIS HOARDING', 'is available', 'It has been available since March'], ['#14213d', '#fca311', 'COACHING', 'for people who coach coaches', 'Batch 14 starts Monday'],
+  ['#c65f1a', '#fff3d6', 'धीरे चलें', 'घर पर चाय ठंडी नहीं होगी', 'Drive slowly. The chai can wait.'], ['#2a7f86', '#ffffff', 'WATER TANKER', 'in 10 minutes. Or tomorrow.', 'Sweet water, strong opinions'],
+  ['#efe6cf', '#6b2d1a', 'LOST IN SECTOR 56?', 'So is your driver.', 'Ask at the paan shop'], ['#202a25', '#a8e05f', 'START-UP OFFICE', 'Bean bags. One meeting room.', 'It is always booked'],
+];
+function boardMesh(scene, size = 1) {
+  const W = 1024 * size, Hh = 448 * size, cv = document.createElement('canvas'); cv.width = W * 2; cv.height = Hh * 6; const g = cv.getContext('2d'); g.scale(size, size);
+  ADS.forEach(([bg, fg, a, b, c], i) => {
+    const x = (i % 2) * 1024, y = (i >> 1) * 448; g.fillStyle = bg; g.fillRect(x, y, 1024, 448); g.save(); g.beginPath(); g.rect(x, y, 1024, 448); g.clip(); g.fillStyle = fg; g.globalAlpha = .13; if (i % 3 === 0) { for (let k = 0; k < 9; k++) g.fillRect(x + 560 + k * 54, y + 448 - 90 - (k * 137 % 230), 44, 400); } else if (i % 3 === 1) { g.beginPath(); g.arc(x + 900, y + 60, 270, 0, 7); g.fill(); } else for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(x + 420 + k * 120, y + 448); g.lineTo(x + 560 + k * 120, y); g.lineTo(x + 600 + k * 120, y); g.lineTo(x + 460 + k * 120, y + 448); g.fill(); } g.globalAlpha = 1;
+    const fit = (t, px, w) => { g.font = `${w} ${px}px Overpass, Mukta, sans-serif`; const m = g.measureText(t).width; if (m > 924) g.font = `${w} ${px * 924 / m}px Overpass, Mukta, sans-serif`; }; g.textBaseline = 'alphabetic'; fit(a, 132, 850); g.fillText(a, x + 50, y + (b ? 190 : 230)); if (b) { fit(b, 62, 600); g.fillText(b, x + 52, y + 280); } if (c) { g.globalAlpha = .85; fit(c, 38, 500); g.fillText(c, x + 52, y + 395); } g.globalAlpha = 1; g.restore();
+    g.fillStyle = 'rgba(90,70,40,.10)'; for (let k = 0; k < 30; k++) g.fillRect(x + (k * 173 % 1024), y + (k * 71 % 300), 3 + k % 4, 60 + k * 9 % 120);
+  });
+  const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const mat = new THREE.MeshStandardMaterial({ map, roughness: .7, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0 }), geo = new THREE.BufferGeometry(), cap = 30, p = new Float32Array(cap * 12), n = new Float32Array(cap * 12), u = new Float32Array(cap * 8), ix = []; for (let i = 0; i < cap; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(n, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(u, 2)); geo.setIndex(ix); const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; scene.add(m); let k = 0;
+  return { mat, begin() { k = 0; }, put(b, y) { if (k >= cap) return; const c = Math.cos(b.yaw), s = Math.sin(b.yaw), i = b.text % ADS.length, U = (i % 2) / 2, V = 1 - (i >> 1) / 6; [[4.5, 5.0, 0, 0], [-4.5, 5.0, 1, 0], [-4.5, 9.0, 1, 1], [4.5, 9.0, 0, 1]].forEach(([lx, ly, a, v], q) => { const z = .02; p.set([b.x + lx * c + z * s, y + ly, b.z - lx * s + z * c], (k * 4 + q) * 3); n.set([-s, 0, -c], (k * 4 + q) * 3); u.set([U + a * .5, V - (1 - v) / 6], (k * 4 + q) * 2); }); k++; }, end() { geo.setDrawRange(0, k * 6); for (const a of ['position', 'normal', 'uv']) geo.attributes[a].needsUpdate = true; } };
+}
