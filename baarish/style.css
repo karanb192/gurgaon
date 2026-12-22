@@ -93,7 +93,7 @@ button:disabled{opacity:.45;cursor:default}
   #hud{width:auto;right:14px;top:max(60px,calc(env(safe-area-inset-top) + 56px));padding:13px 16px 11px}#h-rain{height:30px;margin:5px 0 4px}#h-say{font-size:14.5px}#h-speed{margin-top:7px}#h-name,#h-clock{font-size:20px}
   #corner{left:14px;right:14px;justify-content:flex-end}#b-menu{margin-right:auto}
   #tick{top:auto;bottom:calc(214px + env(safe-area-inset-bottom));max-width:calc(100vw - 28px);width:max-content;font-size:15px}[data-mode=watch] #tick{bottom:60px}
-  #dock{left:10px;right:10px;width:auto;translate:none;max-width:none;grid-template-columns:1fr auto;padding:11px 22px 12px;bottom:max(38px,env(safe-area-inset-bottom))}#tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}#tools button{padding:8px 2px 5px;text-align:center;justify-items:center;font-size:17px}#tools span{white-space:nowrap}
+  #dock{left:10px;right:10px;width:auto;translate:none;max-width:none;grid-template-columns:1fr auto;padding:11px 22px 12px;bottom:max(38px,env(safe-area-inset-bottom))}#tools{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,1fr);gap:5px}[data-mode=cloud] #tools{grid-template-columns:repeat(4,1fr)}#tools button{padding:8px 2px 5px;text-align:center;justify-items:center;font-size:17px}#tools span{white-space:nowrap}
 #dock .row{flex-wrap:nowrap}#dock .row button{white-space:nowrap}
 #tools small{font-size:12px;white-space:normal;text-align:center}
   #d-say{font-size:14.5px;min-height:40px;line-height:20px}#title .row:nth-of-type(2) button{flex:1;padding-inline:6px}#h-say{display:none}[data-mode=plan] #h-say{display:block}#purse b{font-size:26px}

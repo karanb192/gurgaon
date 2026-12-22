@@ -1,8 +1,8 @@
 // Every vehicle, animal and prop, built from code. Forward is -z, right is +x, feet or tyres on y = 0.
-// Each vertex carries fx: 0 plain, 1 takes the paint colour, 2 headlamp, 3 tail lamp, 4 glass, 5 indicator, 6 chrome.
+// Each vertex carries fx: 0 plain, 1 takes the paint colour, 2 headlamp, 3 tail lamp, 4 glass, 5 indicator, 6 chrome, 7 running light that is always on.
 import * as THREE from '../vendor/three.js';
 
-export const FX = { PLAIN: 0, PAINT: 1, HEAD: 2, TAIL: 3, GLASS: 4, BLINK: 5, CHROME: 6 };
+export const FX = { PLAIN: 0, PAINT: 1, HEAD: 2, TAIL: 3, GLASS: 4, BLINK: 5, CHROME: 6, DRL: 7 };
 const { PLAIN, PAINT, HEAD, TAIL, GLASS, BLINK, CHROME } = FX;
 const DARK = '#1d1e20', TYRE = '#161617', RIM = '#8f9396', PANE = '#1a2226', LAMP = '#f6f1de', RED = '#b3150f', AMBER = '#e08a1c', STEEL = '#a9adaf';
 
@@ -52,74 +52,27 @@ export class Shape {
 export function paintMaterial(uniforms, opts = {}) {
   const inst = opts.instanced !== false, m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: 0, side: opts.side ?? THREE.FrontSide });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uniforms, opts.uniforms); const st = inst ? 'attribute vec4 state;' : 'uniform vec4 state;uniform vec3 paint;';
+    Object.assign(s.uniforms, uniforms, { uGloss: { value: opts.gloss ?? .34 } }, opts.uniforms); const st = inst ? 'attribute vec4 state;' : 'uniform vec4 state;uniform vec3 paint;';
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float fx;varying float vFx;varying vec4 vSt;varying vec3 vL;varying float vUp;${st}`)
       .replace('#include <color_vertex>', `vColor=vec4(1.);vColor.rgb=color;vFx=fx;vSt=state;vL=position;vUp=normal.y;
         if(fx>.5&&fx<1.5)vColor.rgb*=${inst ? '\n#ifdef USE_INSTANCING_COLOR\ninstanceColor.rgb\n#else\nvec3(1.)\n#endif\n' : 'paint'};`);
     if (opts.walk) s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float sw=sin(state.y)*sign(position.x)*state.x;if(position.y<.88)transformed.z+=sw*(.88-position.y)*.62;else if(abs(position.x)>.2&&position.y<1.34)transformed.z-=sw*(1.34-position.y)*.5;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFx;varying vec4 vSt;varying vec3 vL;varying float vUp;uniform float uNight;\nfloat q3(vec3 p){return fract(sin(dot(floor(p),vec3(12.98,78.2,37.7)))*43758.5);}')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFx;varying vec4 vSt;varying vec3 vL;varying float vUp;uniform float uNight,uGloss;\nfloat q3(vec3 p){return fract(sin(dot(floor(p),vec3(12.98,78.2,37.7)))*43758.5);}')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        int k=int(vFx+.5);float du=vSt.w*clamp(1.05-vL.y*.55+vUp*.25,.0,1.)*(k==4?.35:k==2||k==3?.3:1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.27,.17),du*(.75+.25*q3(vL*9.)));`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=k==1?mix(.34,.9,du):k==4?.08:k==6?.22:k==2?.15:.78;')
+        int k=int(vFx+.5);float du=${inst ? 'vSt.w' : 'max(0.,vSt.w-.14)*1.15'}*clamp(1.05-vL.y*.55+vUp*.25,.0,1.)*(k==4?.35:k==2||k==3?.3:1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.27,.17),du*(.75+.25*q3(vL*9.)));`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=k==1?mix(uGloss,.9,du):k==4?.08:k==6?.22:k==2?.15:.78;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=k==4?.6:k==6?.9:k==1?.12:0.;')
+      .replace('#include <opaque_fragment>', `${inst ? '' : '// a low sun turns black paint brown, so dark parts keep the brightness and lose most of the tint\n{float dk=1.-smoothstep(.012,.05,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));if(k<2)outgoingLight=mix(outgoingLight,vec3(.97,1.,1.05)*dot(outgoingLight,vec3(.26,.60,.14)),dk*.8);}'}\n#include <opaque_fragment>`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        ${inst ? '' : 'if(k<2)radiance*=.42;'}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.68)*uNight*(.10+.12*max(vUp,0.));if(k==2)totalEmissiveRadiance+=vec3(1.,.93,.78)*vSt.y*(.6+uNight*3.);if(k==3)totalEmissiveRadiance+=vec3(1.,.05,.03)*(vSt.x*2.4+vSt.y*uNight*.9);if(k==5)totalEmissiveRadiance+=vec3(1.,.42,.03)*vSt.z*2.6;`);
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.68)*uNight*(.10+.12*max(vUp,0.));if(k==2)totalEmissiveRadiance+=vec3(1.,.93,.78)*vSt.y*(.6+uNight*3.);if(k==3)totalEmissiveRadiance+=vec3(1.,.05,.03)*(vSt.x*2.4+vSt.y*uNight*.9);if(k==5)totalEmissiveRadiance+=vec3(1.,.42,.03)*vSt.z*2.6;if(k==7)totalEmissiveRadiance+=vec3(.92,.96,1.)*(.75+uNight*.9);`);
   };
   m.customProgramCacheKey = () => 'thar-paint' + inst + !!opts.walk; return m;
 }
 
-// ---- the hero
-export const PAINTS = [['Red', '#a8171a'], ['Black', '#17181a'], ['Sand', '#b79a68'], ['Forest', '#2c4a35'], ['Sky', '#3f7fa6'], ['White', '#dcdad2'], ['Marigold', '#e39a13']];
-export function hero() {
-  const body = new Shape(), glass = new Shape(), P = '#ffffff', y0 = .52; // everything here hangs on the springs
-  // tub: slab sides with a door cut, open on top
-  const side = [[-.86, .56], [-.80, 1.10], [-.52, 1.12], [-.44, .96], [.02, .90], [.32, .92], [.42, 1.13], [1.72, 1.14], [1.76, .60], [1.36, .52], [.52, .52], [.40, .47], [-.74, .47]];
-  for (const s of [-1, 1]) { body.side(side, .07, P, PAINT, s * .735, .015); body.box(s * .775, 1.145, 1.08, .05, .05, 1.36, DARK, PLAIN); body.box(s * .777, .72, .56, .012, .5, .018, '#000000'); }
-  body.box(0, .50, .42, 1.44, .06, 2.62, '#2b2c2e'); body.soft(0, .86, 1.73, 1.52, .56, .07, .03, P, PAINT); body.box(0, .85, -.80, 1.42, .6, .06, '#2b2c2e');
-  for (const s of [-1, 1]) body.box(s * .60, .74, 1.24, .26, .44, .96, '#2a2b2d'); // inner arches
-  // bonnet: slightly narrower at the nose, raised centre
-  body.loft([{ z: -1.80, p: [[.56, .60], [.60, .70], [.60, 1.00], [.55, 1.05], [.30, 1.075], [.27, 1.095]] }, { z: -1.70, p: [[.57, .60], [.61, .70], [.61, 1.02], [.56, 1.07], [.31, 1.095], [.28, 1.12]] }, { z: -.80, p: [[.68, .60], [.72, .70], [.72, 1.07], [.67, 1.12], [.36, 1.14], [.33, 1.165]] }], P, PAINT, 32);
-  body.box(0, 1.185, -.86, 1.3, .035, .16, DARK); for (const s of [-1, 1]) { body.box(s * .47, 1.10, -1.52, .035, .05, .13, DARK); body.box(s * .705, .98, -1.12, .025, .07, .32, DARK); body.box(s * .63, 1.12, -1.15, .02, .012, .7, '#3a3a3a'); }
-  // face: painted panel, short upright slots, round lamps
-  body.soft(0, .835, -1.82, 1.22, .50, .07, .03, P, PAINT); body.soft(0, .845, -1.855, .60, .32, .03, .03, '#0c0d0e'); for (let i = 0; i < 4; i++) body.soft(0, .745 + i * .068, -1.872, .56, .026, .03, .01, '#54585a');
-  for (const s of [-1, 1]) { body.cyl(s * .455, .88, -1.862, .135, .135, .05, CHROME_COL, CHROME, [Math.PI / 2, 0, 0], 20); body.cyl(s * .455, .88, -1.885, .113, .113, .03, LAMP, HEAD, [Math.PI / 2, 0, 0], 20); body.soft(s * .80, .955, -1.70, .12, .06, .10, .02, AMBER, BLINK); }
-  // flat wings: top plate, outer lip, front drop
-  for (const s of [-1, 1]) {
-    const f = [[-1.86, .74], [-1.80, .88], [-1.66, .95], [-.98, .95], [-.80, .80], [-.70, .56], [-.76, .54], [-.88, .74], [-1.03, .885], [-1.62, .885], [-1.74, .83], [-1.80, .73]]; body.side(f, .34, '#1b1c1e', PLAIN, s * .80, .02);
-    const r = [[.52, .56], [.62, .80], [.80, .945], [1.42, .945], [1.62, .80], [1.70, .60], [1.64, .60], [1.56, .76], [1.39, .885], [.83, .885], [.68, .76], [.58, .56]]; body.side(r, .24, '#1b1c1e', PLAIN, s * .87, .02);
-    body.soft(s * .86, .44, -.10, .20, .045, 1.10, .02, '#1b1c1e'); body.bar([s * .78, .50, -.5], [s * .84, .46, -.5], .02, DARK); body.bar([s * .78, .50, .3], [s * .84, .46, .3], .02, DARK);
-  }
-  // bumpers, hooks, winch, jerrycan, spare
-  body.soft(0, .54, -1.97, 1.62, .17, .20, .04, '#232426'); body.soft(0, .665, -1.98, .62, .10, .16, .02, '#2f3133'); body.cyl(0, .56, -2.085, .05, .05, .30, STEEL, CHROME, [0, 0, Math.PI / 2], 10); for (const s of [-1, 1]) { body.ring(s * .52, .52, -2.09, .05, .017, '#a01b12', PLAIN, [0, 0, 0], 10); body.cyl(s * .66, .60, -2.07, .055, .055, .04, '#f3e7a4', HEAD, [Math.PI / 2, 0, 0], 12); }
-  body.tube([[-.42, .62, -2.0], [-.40, .93, -2.02], [.40, .93, -2.02], [.42, .62, -2.0]], .026, '#1b1c1e');
-  body.soft(0, .52, 1.88, 1.50, .15, .16, .03, '#232426'); for (const s of [-1, 1]) { body.soft(s * .70, .86, 1.785, .11, .22, .05, .015, RED, TAIL); body.soft(s * .70, .71, 1.785, .11, .07, .05, .015, AMBER, BLINK); }
-  body.cyl(.12, .98, 1.93, .385, .385, .24, TYRE, PLAIN, [Math.PI / 2, 0, 0], 26); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; body.box(.12 + Math.cos(a) * .385, .98 + Math.sin(a) * .385, 1.93, .05, .035, .22, TYRE, PLAIN, [0, 0, a + Math.PI / 2]); }
-  body.cyl(.12, .98, 2.045, .25, .22, .03, '#2f3234', PLAIN, [Math.PI / 2, 0, 0], 20); body.cyl(.12, .98, 2.07, .07, .07, .04, STEEL, CHROME, [Math.PI / 2, 0, 0], 8); for (let i = 0; i < 5; i++) { const a = i * 1.2566; body.cyl(.12 + Math.cos(a) * .15, .98 + Math.sin(a) * .15, 2.05, .035, .035, .04, '#101112', PLAIN, [Math.PI / 2, 0, 0], 8); }
-  body.soft(-.55, 1.02, 1.86, .30, .44, .15, .03, '#5c6135'); body.box(-.55, 1.02, 1.94, .22, .03, .01, '#474b28', PLAIN, [0, 0, .7]); body.box(-.55, 1.02, 1.94, .22, .03, .01, '#474b28', PLAIN, [0, 0, -.7]);
-  // windscreen frame, mirrors, wipers
-  const wy = 1.13, wt = 1.66, wz = -.76, wq = -.60; body.bar([-.70, wy, wz], [-.655, wt, wq], .032, P, PAINT, 8); body.bar([.70, wy, wz], [.655, wt, wq], .032, P, PAINT, 8); body.bar([-.67, wt, wq], [.67, wt, wq], .034, P, PAINT, 8); body.bar([-.72, wy, wz], [.72, wy, wz], .03, P, PAINT, 8);
-  glass.quad([-.69, wy, wz], [.69, wy, wz], [.65, wt, wq], [-.65, wt, wq], '#9fb4b8', GLASS);
-  for (const s of [-1, 1]) { body.bar([s * .72, 1.12, -.62], [s * .90, 1.24, -.60], .016, DARK); body.soft(s * .95, 1.28, -.60, .16, .19, .06, .02, '#1b1c1e'); body.box(s * .95, 1.28, -.566, .13, .15, .01, '#aab6ba', CHROME); body.bar([s * .28 - .22, 1.16, -.79], [s * .28 + .16, 1.30, -.735], .008, '#0c0c0c'); }
-  // roll cage and a canvas bikini top rolled behind it
-  for (const z of [.34, 1.50]) body.tube([[-.68, 1.08, z], [-.66, 1.60, z], [-.56, 1.72, z], [.56, 1.72, z], [.66, 1.60, z], [.68, 1.08, z]], .030, '#1c1d1f');
-  for (const s of [-1, 1]) { body.bar([s * .60, 1.70, .34], [s * .60, 1.70, 1.50], .028, '#1c1d1f'); body.bar([s * .62, 1.70, .34], [s * .64, wt, wq], .024, '#1c1d1f'); }
-  body.bar([-.60, 1.70, 1.50], [.60, 1.70, .34], .02, '#1c1d1f'); for (const x of [-.42, -.14, .14, .42]) { body.cyl(x, 1.79, .33, .075, .075, .07, '#1c1d1f', PLAIN, [Math.PI / 2, 0, 0], 12); body.cyl(x, 1.79, .287, .062, .062, .02, '#f7e8b0', HEAD, [Math.PI / 2, 0, 0], 12); }
-  // cabin
-  body.soft(0, 1.03, -.60, 1.36, .24, .24, .05, '#26272a'); body.cyl(.36, 1.12, -.485, .07, .07, .03, '#0d0d0e', PLAIN, [Math.PI / 2, 0, 0], 14); body.cyl(.52, 1.10, -.485, .045, .045, .03, '#0d0d0e', PLAIN, [Math.PI / 2, 0, 0], 12); body.box(0, 1.05, -.478, .24, .13, .02, '#0a1a20', GLASS); body.soft(0, .66, -.02, .2, .22, .74, .04, '#2a2b2e'); body.bar([.02, .76, -.12], [.05, .98, -.17], .013, STEEL, CHROME); body.ball(.05, .99, -.17, .03, .03, .03, DARK);
-  for (const s of [-1, 1]) { body.soft(s * .36, .72, .10, .48, .15, .50, .05, '#6e4a2e'); body.soft(s * .36, 1.04, .37, .46, .58, .13, .05, '#6e4a2e', PLAIN, [-.16, 0, 0]); body.soft(s * .36, 1.38, .42, .25, .15, .09, .035, '#6e4a2e', PLAIN, [-.16, 0, 0]); }
-  body.soft(0, .74, 1.12, .92, .13, .42, .04, '#5d3f28'); body.soft(0, .98, 1.36, .92, .40, .11, .04, '#5d3f28', PLAIN, [-.12, 0, 0]); body.soft(.42, .74, 1.55, .34, .26, .28, .03, '#7c2f22'); body.soft(-.36, .70, 1.56, .42, .20, .28, .03, '#38506b');
-  // marigold garland on the grille, lemon and chillies under the bumper
-  for (let i = 0; i <= 14; i++) { const u = i / 14 - .5; body.ball(u * .84, .925 - (1 - 4 * u * u) * .15, -2.045, .034, .034, .03, i % 3 ? '#e8890c' : '#f4c01e', PLAIN, null, 0); }
-  body.bar([-.62, .46, -2.07], [-.62, .24, -2.07], .004, '#222222'); body.ball(-.62, .37, -2.07, .032, .032, .032, '#e6d02a', PLAIN, null, 1); for (let i = 0; i < 4; i++) body.bar([-.62 - .035, .33 - i * .022, -2.07], [-.62 + .045, .325 - i * .022, -2.065], .008, '#3f7a24');
-  return { body, glass, y0 };
-}
-const CHROME_COL = '#c9cdcf';
-export function heroWheel(r = .4) { // axle along x, outer face +x
-  const s = new Shape(), R = [0, 0, Math.PI / 2]; s.cyl(0, 0, 0, r * .955, r * .955, .25, TYRE, PLAIN, R, 28); s.cyl(0, 0, 0, r * .90, r * .90, .275, '#1a1a1b', PLAIN, R, 28);
-  for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; for (const q of [-1, 1]) s.box(q * .068, Math.cos(a + q * .06) * r * .965, Math.sin(a + q * .06) * r * .965, .115, .035, .062, TYRE, PLAIN, [a + q * .06, 0, 0]); }
-  s.cyl(.118, 0, 0, r * .60, r * .56, .05, '#3a3e41', PLAIN, R, 24); s.cyl(.10, 0, 0, r * .64, r * .64, .06, '#6e7478', CHROME, R, 24); for (let i = 0; i < 6; i++) { const a = i * 1.0472; s.box(.146, Math.cos(a) * r * .33, Math.sin(a) * r * .33, .025, r * .46, .085, '#7f868a', CHROME, [a, 0, 0]); } s.cyl(.15, 0, 0, .06, .06, .06, '#2a2d2f', PLAIN, R, 12); return s;
-}
+// ---- small parts the player's car shares
 export function steeringWheel() { const s = new Shape(); s.ring(0, 0, 0, .185, .017, '#17181a', PLAIN, null, 28); s.cyl(0, 0, .005, .05, .05, .04, '#1f2123', PLAIN, [Math.PI / 2, 0, 0], 12); for (const a of [0, 2.2, -2.2]) s.bar([0, 0, 0], [Math.sin(a) * .18, -Math.cos(a) * .18, 0], .014, '#2a2c2f'); return s; }
 
 // ---- people

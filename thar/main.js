@@ -3,7 +3,8 @@ import { loadCity } from '../lib/city.js';
 import { World, laneOffset } from './world.js';
 import { Vehicle } from './vehicle.js';
 import { Autopilot } from './autopilot.js';
-import { trafficModels, paintMaterial, PAINTS } from './models.js';
+import { trafficModels, paintMaterial } from './models.js';
+import { PAINTS } from './hero.js';
 import { Dress } from './dress.js';
 import { Traffic } from './traffic.js';
 import { Sky } from './sky.js';
@@ -112,7 +113,7 @@ export async function boot() {
   }
   let left = null, frames = 0, slowT = 0, fps = 60; const lastSeat = { v: undefined };
   function draw(dt) {
-    rig.update(car, dt, sky.night); const seat = game.ride ? game.ride.who : null; if (seat !== lastSeat.v) { lastSeat.v = seat; rig.seat(seat); } cam.update(car, dt, mode === 'title' ? { phone: camera.aspect < 1 } : null); sky.update(dt, car, camera); rig.driver.visible = cam.mode !== 2 || mode === 'title'; if (mode === 'title') { const w = innerWidth, h = innerHeight; if (camera.aspect < 1) camera.setViewOffset(w, h, 0, h * .20, w, h); else camera.setViewOffset(w, h, h < 500 ? -w * .33 : -w * .15, -h * .02, w, h); }
+    rig.update(car, dt, sky.night); const seat = game.ride ? game.ride.who : null; if (seat !== lastSeat.v) { lastSeat.v = seat; rig.seat(seat); } cam.update(car, dt, mode === 'title' ? { phone: camera.aspect < 1 } : null); sky.update(dt, car, camera); rig.driver.visible = rig.tint.visible = cam.mode !== 2 || mode === 'title'; if (mode === 'title') { const w = innerWidth, h = innerHeight; if (camera.aspect < 1) camera.setViewOffset(w, h, 0, h * .20, w, h); else camera.setViewOffset(w, h, h < 500 ? -w * .33 : -w * .15, -h * .02, w, h); }
     city.update(camera, low ? 3 : 5); dress.update(car.x, car.z, dt); dress.live(car, dt, sinceHorn, (e, o) => { if (mode === 'title') return; const [p, d] = pan(o.x, o.z), v = .6 / (1 + d * .12); if (e === 'cow') { snd.moo(p, v); if (game._once('moo', 7)) ui.say(['She is considering your request.', 'The cow has right of way. Always.', 'She heard you. She does not agree.'][(T | 0) % 3], 'plain'); } else if (e === 'dog') snd.bark(p, v * .8); else if (e === 'person' && game._once('shout', 14)) ui.say(['Dekh ke chalo!', 'Oye! Footpath is also ours!', 'Andha hai kya?'][(T * 7 | 0) % 3], 'plain'); });
     // the people waiting for a lift
     for (const p of game.waiting) { const k = p.who.look === 'sari' ? 'c' : p.who.look === 'turban' ? 'a' : 'w'; const s = p.who.look === 'kid' ? .68 : 1, yaw = Math.hypot(p.x - car.x, p.z - car.z) < 60 ? Math.atan2(p.x - car.x, p.z - car.z) : p.yaw; if (k === 'w' || !dress.h[k]) wavers.put(p.x, p.y + Math.abs(Math.sin(T * 5)) * .05, p.z, yaw, p.who.tint, 0, 0, s); else wavers.put(p.x, p.y, p.z, yaw, p.who.tint, 0, 0, s); beacons.put(p.x, p.y + 2.6 + Math.sin(T * 3) * .15, p.z, T * 1.8, '#f2b81c'); } if (nav.to) { const x = nav.to.gx ?? nav.to.x, z = nav.to.gz ?? nav.to.z; if (Math.hypot(x - car.x, z - car.z) < 400) { nav.to.gy ??= city.surface(x, z, city.ground(x, z) + 1).y; beacons.put(x, nav.to.gy + 4.2 + Math.sin(T * 3) * .2, z, T * 1.5, '#e23b2a', 0, 0, 1.8); } } wavers.end(); beacons.end(); wavers.begin(); beacons.begin();

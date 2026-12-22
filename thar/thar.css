@@ -39,7 +39,7 @@ body:not(.loading) #load{opacity:0;pointer-events:none;transition:opacity .7s}
 .combo li.on,.combo li:hover{background:#ffe9a8}
 .quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
 .quick button{padding:7px 12px 4px;border-radius:6px;background:rgba(28,26,23,.62);font-size:15px;font-weight:600}.quick button:hover{background:var(--sign)}
-.paints{display:flex;gap:9px}.paints button{width:34px;height:34px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(253,254,251,.75),0 3px 8px rgba(0,0,0,.3)}.paints button[aria-checked=true]{box-shadow:0 0 0 3px var(--paint),0 0 0 6px var(--ink)}
+.paints{display:flex;flex-wrap:wrap;gap:9px}.paints p{flex-basis:100%;margin:2px 0 0;font-weight:650;font-size:16px}.paints button{width:34px;height:34px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px rgba(253,254,251,.75),0 3px 8px rgba(0,0,0,.3)}.paints button[aria-checked=true]{box-shadow:0 0 0 3px var(--paint),0 0 0 6px var(--ink)}
 #credit{position:fixed;right:var(--r);bottom:calc(var(--b) - 6px);max-width:56ch;font-size:13px;text-align:right;text-shadow:0 1px 4px rgba(20,14,6,.9);transition:opacity .4s}
 body.drive #credit{font-size:11px;opacity:.8;right:50%;transform:translateX(50%);bottom:4px;text-align:center;white-space:nowrap}
 

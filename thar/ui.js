@@ -1,6 +1,6 @@
 // Everything on the glass: signs, stone, map, menus, touch.
 import { search } from './nav.js';
-import { PAINTS } from './models.js';
+import { PAINTS } from './hero.js';
 export const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rupee = n => '₹' + Math.round(n).toLocaleString('en-IN');
 const el = (t, x) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; return e; };
@@ -13,8 +13,8 @@ export class UI {
     inp.addEventListener('input', () => { res = search(this.index, inp.value); at = 0; draw(); if (!res.length && inp.value.trim().length > 2) { const li = el('li', 'Not on this map. Try the sector number.'); list.replaceChildren(li); } }); inp.addEventListener('focus', () => { if (inp.value) inp.select(); }); inp.addEventListener('blur', () => setTimeout(() => { res = []; draw(); }, 120));
     inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : res.length - 1)) % (res.length || 1); draw(); } else if (e.key === 'Enter' && res[at]) take(res[at]); else if (e.key === 'Escape') inp.blur(); }); inp.addEventListener('keyup', e => e.stopPropagation());
   }
-  _paints() { for (const box of document.querySelectorAll('.paints')) for (const [n, c] of PAINTS) { const b = el('button'); b.style.setProperty('--c', c); b.title = n; b.setAttribute('aria-label', n); b.setAttribute('role', 'radio'); b.addEventListener('click', () => { this.paint(c); this.act.paint(c); }); b.dataset.c = c; box.append(b); } }
-  paint(c) { for (const b of document.querySelectorAll('.paints button')) b.setAttribute('aria-checked', String(b.dataset.c === c)); }
+  _paints() { for (const box of document.querySelectorAll('.paints')) { for (const [n, c] of PAINTS) { const b = el('button'); b.style.setProperty('--c', c); b.title = n; b.setAttribute('aria-label', n); b.setAttribute('role', 'radio'); b.addEventListener('click', () => { this.paint(c); this.act.paint(c); }); b.dataset.c = c; box.append(b); } box.append(el('p')); } }
+  paint(c) { for (const b of document.querySelectorAll('.paints button')) b.setAttribute('aria-checked', String(b.dataset.c === c)); for (const p of document.querySelectorAll('.paints p')) p.textContent = PAINTS.find(q => q[1] === c)?.[0] || ''; }
   // ---- messages, one at a time
   say(m, kind) {
     if (kind === 'place') { const g = $('gantry'); g.querySelector('span').textContent = m.hi; g.querySelector('b').textContent = m.name; g.querySelector('i').textContent = this.foundLine(); g.classList.add('on'); $('hud').classList.add('signed'); clearTimeout(this.gt); this.gt = setTimeout(() => { g.classList.remove('on'); $('hud').classList.remove('signed'); }, 3900); return; }

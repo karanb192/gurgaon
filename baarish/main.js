@@ -17,7 +17,7 @@ const phone = matchMedia('(pointer:coarse)').matches || innerWidth < 700, still 
 const q = { phone, mirror: !phone, range: phone ? 3200 : 9000, pr: Math.min(devicePixelRatio, phone ? 1.25 : 1.5) };
 const MONSOON = ['#5f6440', '#73735c', '#7b7a72', '#3f6424', '#3c5a25', '#3f6e2a', '#3c4f49', '#586a2a', '#74726a', '#6f6446', '#5f6440', '#55602f'];
 const VIEW = phone ? { x: 2222, z: -4205, d: 215, yaw: .5, pitch: .13, look: -34 } : { x: 2214, z: -4200, d: 185, yaw: .5, pitch: .085, look: 2 };
-const OVER = phone ? { x: -900, z: 300, d: 12500, yaw: 0, pitch: 1.12 } : { x: -1250, z: 500, d: 9000, yaw: 0, pitch: .98 }; // all nine chowks in one look
+const OVER = phone ? { x: -900, z: 300, d: 12500, yaw: 0, pitch: 1.12 } : { x: -1250, z: 1000, d: 9300, yaw: 0, pitch: .98 }; // all nine chowks in one look
 const bar = p => $('load').querySelector('i').style.setProperty('--p', p);
 
 const canvas = $('c'), r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -66,7 +66,7 @@ function finish() {
   const sites = tally(); if (G.state === 'watch') { G.base = sites; plan(); return; }
   G.last = sites; const shut = sites.reduce((a, s) => a + s.shut, 0), was = G.base.reduce((a, s) => a + s.shut, 0), open = sites.filter(s => !s.shut).length, f = was ? 1 - shut / was : 0, wasOpen = G.base.filter(s => !s.shut).length;
   const R = G.result = { storm: G.storm, sites, base: G.base, shut, was, open, f, cost: spent(), head: HEAD(f, open), line: `${open} of 9 chowks stayed open, against ${wasOpen} if nobody had bothered. Shut time went from ${hm(was)} to ${hm(shut)}, for ₹${spent()} crore.` };
-  ui.hush(); mode('result'); G.speed = 0; ui.result(R); drive(); setMap(false); const worst = sites.reduce((a, s, i) => s.peak > sites[a].peak ? i : a, 0); visit(worst); sound.tick(2);
+  ui.hush(); mode('result'); G.speed = 0; ui.result(R); drive(); setMap(false); visit(scene1(sites)); sound.tick(2);
 }
 // ---- the drive home
 const pick2 = (() => { try { return JSON.parse(localStorage.getItem('baarish.drive')) || []; } catch { return []; } })();
@@ -76,7 +76,7 @@ function drive() {
   a.onchange = b.onchange = go; go();
 }
 async function photo() {
-  const R = G.result, w = R.sites.reduce((a, s, i) => s.peak > R.sites[a].peak ? i : a, 0), s = sim.sites[w], keep = { ...rig.now }, a = cam.aspect, f = cam.fov, P = r.getPixelRatio(); R.where = SITES[w].name + (R.sites[w].peak > .05 ? ', ' + deep(R.sites[w].peak) : ''); busy = true;
+  const R = G.result, w = scene1(R.sites), s = sim.sites[w], keep = { ...rig.now }, a = cam.aspect, f = cam.fov, P = r.getPixelRatio(); R.where = SITES[w].name + (R.sites[w].peak > .05 ? ', ' + deep(R.sites[w].peak) : ''); busy = true;
   r.setPixelRatio(1); r.setSize(1080, 610, false); cam.aspect = 1080 / 610; cam.fov = 46; cam.updateProjectionMatrix(); const v = vista(w); rig.go({ x: v.x, z: v.z, d: 95, yaw: v.yaw, pitch: v.pitch }, 0); rig.push = 0; rig.place(); await city.warm(v.x, v.z, 1200); G.hour = 18.9; rain = { steady: 45, clouds: [] }; for (let i = 0; i < 6; i++) city.update(cam, 30); draw(.016); G.hour = null;
   const c = document.createElement('canvas'); c.width = 1080; c.height = 610; c.getContext('2d').drawImage(r.domElement, 0, 0); r.setPixelRatio(P); cam.fov = f; cam.aspect = a; size(); rig.go(keep, 0); busy = false; return card(c, R, G.driveText);
 }
@@ -120,6 +120,8 @@ function vista(i) {
   return s.view = best.n > 0 ? best : { x: s.lx, z: s.lz, d: 170, yaw: s.yaw, pitch: .4 };
 }
 G.vista = vista;
+/** The chowk whose flood photographs best: some keep their water under a lid. Weights judged by eye from all nine views. */
+const SHOWS = [.4, .5, 3, .3, 1.2, .6, .5, 2.5, .6], scene1 = L => { const v = L.map((s, i) => Math.min(3, s.peak) * SHOWS[i]); return v.indexOf(Math.max(...v)); };
 function visit(i, close) { const v = vista(i); tourT = 14; rig.go({ x: v.x, z: v.z, d: v.d, yaw: v.yaw, pitch: v.pitch, spin: still ? 0 : .012 }, 2.4); }
 G.visit = visit; G.pick = pick;
 const setMap = on => { mapOn = on ? 1 : 0; $('b-map').setAttribute('aria-pressed', !!on); };
@@ -164,7 +166,7 @@ function draw(dt) {
 let last = performance.now(), slow = 16, poll = 0, busy = false;
 function frame(now) {
   if (busy) { last = now; return; }
-  const raw = now - last, dt = Math.min(.1, raw / 1000); last = now; slow += (Math.min(raw, 200) - slow) * .05; if (slow > 30) cap = Math.max(G.state === 'watch' ? 9 : G.state === 'title' ? 2 : 4, cap * .985); else if (slow < 20) cap = Math.min(phone ? 6 : 16, cap + .02);
+  const raw = now - last, dt = Math.min(.1, raw / 1000); last = now; slow += (Math.min(raw, 200) - slow) * .05; if (slow > 38) cap = Math.max(G.state === 'watch' ? 9 : G.state === 'title' ? 2 : 4, cap * .985); else if (slow < 20 || slow > 32 && slow < 34.5) cap = Math.min(phone ? 6 : 16, cap + .04); // 33 ms is a battery saver holding the screen at 30, not a struggling machine
   rig.update(dt); const st = G.state, over = G.storm.mins * 60;
   if (st !== 'plan' && st !== 'result') {
     acc += (st === 'title' ? sim.steps < 1500 ? 6 : .5 : G.speed) * (st === 'watch' ? 105 : 85) * dt; let n = Math.min(Math.floor(cap), Math.floor(acc)); acc = Math.min(acc - n, 20); n = Math.min(n, over - sim.steps);

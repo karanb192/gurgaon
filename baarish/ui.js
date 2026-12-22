@@ -23,7 +23,7 @@ export class UI {
   mode(m) { document.body.dataset.mode = m; $('result').hidden = m !== 'result'; $('dock').querySelector('#b-undo').hidden = m !== 'plan' && m !== 'cloud'; const go = $('b-go'); go.hidden = m === 'run'; go.textContent = m === 'cloud' ? 'Dry it out' : 'Let it rain'; this.buildTools(m); }
   buildTools(m) {
     const box = $('tools'), free = m === 'cloud', dbl = m === 'run'; box.replaceChildren(); this.tools = {};
-    for (const [k, t] of [...(free ? [['rain', { name: 'Rain' }]] : []), ...Object.entries(TOOLS)]) { const b = el('button'); b.innerHTML = `<svg viewBox="0 0 28 28" aria-hidden="true">${ICON[k]}</svg><span></span><small></small>`; b.children[1].textContent = t.name; b.children[2].textContent = k === 'rain' ? 'press and hold' : free ? 'free' : `₹${t.cost * (dbl ? 2 : 1)} cr${k === 'nallah' || k === 'bund' ? ' per 100 m' : ''}`; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => this.g.pick(k)); this.tools[k] = b; box.append(b); }
+    for (const [k, t] of [...(free ? [['rain', { name: 'Rain' }]] : []), ...Object.entries(TOOLS).filter(([, t]) => free || !t.toy)]) { const b = el('button'); b.innerHTML = `<svg viewBox="0 0 28 28" aria-hidden="true">${ICON[k]}</svg><span></span><small></small>`; b.children[1].textContent = t.name; b.children[2].textContent = k === 'rain' ? 'press and hold' : free ? 'free' : `₹${t.cost * (dbl ? 2 : 1)} cr${k === 'nallah' || k === 'bund' ? ' per 100 m' : ''}`; b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => this.g.pick(k)); this.tools[k] = b; box.append(b); }
   }
   tool(k) { for (const [n, b] of Object.entries(this.tools)) b.setAttribute('aria-pressed', n === k); }
   dock(t) { if ($('d-say').textContent !== t) $('d-say').textContent = t; }
