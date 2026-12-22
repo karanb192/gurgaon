@@ -19,7 +19,7 @@ export function laneOffset(r, lane) {
 export class World {
   constructor(city) {
     this.city = city; this.cells = new Map(); this.near = { x: 1e9, z: 1e9, solids: [], bumps: [] }; this.removed = new Set();
-    this.roads = city.roads; this._index(); this.flattened = this._flattenCulverts(); this._seed();
+    this.roads = city.roads; this._index(); this.flattened = this._flattenCulverts(); this.welded = this._weld(); this.opened = this._openRoads(); this._seed();
   }
 
   // ---- graph: which roads meet at a vertex
@@ -44,19 +44,51 @@ export class World {
   _flattenCulverts() {
     const R = this.roads, small = r => r.rank >= 5 && r.rank <= 8, q = [], seen = new Set(); let n = 0;
     for (const r of R) if (small(r)) for (let i = 1; i < r.n; i++) if (Math.abs(r.off[i] - r.off[i - 1]) > .14 * Math.hypot(r.pts[i * 2] - r.pts[i * 2 - 2], r.pts[i * 2 + 1] - r.pts[i * 2 - 1]) + .02) { q.push(r); break; }
+    const keepers = [];
     while (q.length) {
       const r = q.pop(); if (seen.has(r)) continue; seen.add(r); let hit = false;
       for (let i = 0; i < r.n; i++) {
         if (Math.abs(r.off[i]) < .01) continue; const l = this.node(r, i); let keep = 0;
         if (l) for (const v of l) { const o = R[Math.floor(v / 65536)]; if (!small(o)) keep = o.off[v % 65536]; else if (!seen.has(o)) q.push(o); }
-        r.off[i] = keep; hit = true;
+        r.off[i] = keep; hit = true; if (Math.abs(keep) > .05) keepers.push([r, i]);
       }
-      // ramp back up to a big road's deck if one of the ends really is raised
-      for (let i = 1; i < r.n; i++) { const L = r.cum[i] - r.cum[i - 1], m = Math.abs(r.off[i - 1]) - L * .1; if (m > Math.abs(r.off[i])) r.off[i] = m * Math.sign(r.off[i - 1]); }
-      for (let i = r.n - 2; i >= 0; i--) { const L = r.cum[i + 1] - r.cum[i], m = Math.abs(r.off[i + 1]) - L * .1; if (m > Math.abs(r.off[i])) r.off[i] = m * Math.sign(r.off[i + 1]); }
       if (hit) { r.bridge = false; n++; }
     }
+    this._relax(keepers); return n; // ramp back up to a big road's deck where one end really is raised
+  }
+  _setNode(r, i, h, queue) { const l = this.node(r, i); r.off[i] = h; if (l) for (const v of l) { const q = this.roads[Math.floor(v / 65536)], k = v % 65536; if (q === r && k === i) continue; q.off[k] = h; queue.push([q, k]); } queue.push([r, i]); }
+  /** Spread height changes along the roads until every slope is one a car can climb. */
+  _relax(queue) {
+    let guard = 6000; while (queue.length && guard--) {
+      const [r, i] = queue.pop(); for (const d of [1, -1]) { let j = i, val = r.off[i]; while (j + d >= 0 && j + d < r.n) { const a = j; j += d; const lim = .078 * Math.abs(r.cum[j] - r.cum[a]) + .02, o = r.off[j]; if (Math.abs(val - o) <= lim) break; val -= Math.sign(val - o) * lim; if (this.node(r, j)) { this._setNode(r, j, val, queue); break; } r.off[j] = val; } }
+    }
+  }
+
+  // Where a slip road leaves a ramp, the map lets one climb while the other drops, with both still on the same tarmac.
+  // Keep them level until they have moved apart sideways, then let the height difference in at a slope a car can take.
+  _weld() {
+    const R = this.roads; let n = 0;
+    for (const l of [...this.nodes.values()]) {
+      if (l.length < 2) continue; let any = false; for (const v of l) { const r = R[Math.floor(v / 65536)], k = v % 65536; if (r.off[k] || r.off[Math.min(r.n - 1, k + 2)] || r.off[Math.max(0, k - 2)]) any = true; } if (!any) continue;
+      const B = []; for (const v of l) { const r = R[Math.floor(v / 65536)], k = v % 65536; for (const d of [1, -1]) { if (k + d < 0 || k + d >= r.n) continue; const e = clamp(k + d * 3, 0, r.n - 1), x = r.pts[e * 2] - r.pts[k * 2], z = r.pts[e * 2 + 1] - r.pts[k * 2 + 1], m = Math.hypot(x, z) || 1; B.push({ r, k, d, x: x / m, z: z / m, h: r.off[e], L: Math.abs(r.cum[e] - r.cum[k]) }); } }
+      for (const a of B) {
+        const mates = B.filter(b => b.r !== a.r && b.x * a.x + b.z * a.z > .8 && b.h > .3 && b.h > a.h + .25); if (!mates.length) continue;
+        let cur = a.r.off[a.k], j = a.k, moved = false; const queue = [];
+        for (let s = 0; s < 14; s++) {
+          j += a.d; if (j < 0 || j >= a.r.n) break; const x = a.r.pts[j * 2], z = a.r.pts[j * 2 + 1], step = Math.abs(a.r.cum[j] - a.r.cum[j - a.d]); let best = null;
+          this.city._eachSeg(x, z, 14, (q, i, t, d, dx, dz, L) => { if (q === a.r || d > q.width / 2 + .3 || q.rank > a.r.rank + 3 && q.width < a.r.width || Math.abs(dx * a.x + dz * a.z) / (L || 1) < .7) return; const h = q.off[i] + (q.off[i + 1] - q.off[i]) * t; if (h < a.r.off[j] - .1) return; if (Math.abs(h - cur) < step * .085 + .3 && (best === null || h > best)) best = h; });
+          if (best === null) break; if (Math.abs(a.r.off[j] - best) > .05) { this._setNode(a.r, j, best, queue); moved = true; } cur = best;
+        }
+        if (moved) { n++; this._relax(queue); }
+      }
+    }
     return n;
+  }
+  // A few footprints lie right across a road (gates, map slips). Take those out so every road can be driven.
+  _openRoads() {
+    const c = this.city, hit = new Map();
+    for (const r of this.roads) if (r.rank !== 14) for (let i = 0; i < r.n - 1; i++) { if (Math.max(Math.abs(r.off[i]), Math.abs(r.off[i + 1])) > 1) continue; const dx = r.pts[i * 2 + 2] - r.pts[i * 2], dz = r.pts[i * 2 + 3] - r.pts[i * 2 + 1], n = Math.ceil(Math.hypot(dx, dz) / 5); for (let k = 0; k < n; k++) { const b = c.buildingAt(r.pts[i * 2] + dx * k / n, r.pts[i * 2 + 1] + dz * k / n); if (b >= 0) hit.set(b, 1); } }
+    for (const b of hit.keys()) c.skip.add(b); return hit.size;
   }
 
   // ---- lazily built street furniture, 120 m cells, the same every visit
@@ -163,7 +195,7 @@ export class World {
   /** Is there a retaining wall, ramp side or parapet at this point for a body whose floor is at h? */
   walled(x, z, h, from) {
     const s = this.city.surface(x, z, h + 1.9);
-    if (s.y > h + .62) return s.kind === 'ground' ? from === 'under' : true;
+    if (s.y > h + .62) { if ((s.kind === 'ground' || s.kind === 'road') && from !== 'under') return false; const own = this.city.surface(x, z, h - .7); return own.y > h + .62 || own.y < h - (from ? 1.05 : 9); }
     return from === 'bridge' && s.y < h - 1.05;
   }
 }

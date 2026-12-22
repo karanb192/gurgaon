@@ -1,0 +1,45 @@
+// What the player can build, what it costs, and which grid cells it touches. No drawing here.
+import { N, DX, HALF, cellOf, cellMid } from './sim.js';
+
+export const TOOLS = {
+  pump: { name: 'Pump', cost: 6, points: 2, q: 5, reach: 900, hint: 'Lifts water out and puts it somewhere else. Somewhere else has opinions.', steps: ['Click where the water collects.', 'Now click where it should go.'] },
+  nallah: { name: 'Nallah', cost: 1.1, points: 2, reach: 1600, hint: 'An open drain. Water only runs downhill, so draw it downhill. Digging against the slope costs extra.', steps: ['Click the high end.', 'Now click the low end.'] },
+  johad: { name: 'Johad', cost: 7, points: 1, r: 85, deep: 5, hint: 'A pond, like the ones that used to be here. Needs open land.', steps: ['Click open land the water already passes through.'] },
+  bund: { name: 'Bund', cost: 1.2, points: 2, reach: 500, high: 4, hint: 'An earth wall. Put it across a stream, not along it.', steps: ['Click one end.', 'Now click the other end.'] },
+  soak: { name: 'Soak park', cost: 4, points: 1, r: 170, hint: 'Dig up the tiles and let soil drink. Good early in a storm, full later.', steps: ['Click anywhere that is not solid buildings.'] },
+};
+
+const line = (a, b, fn) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 3)); let p = null; for (let t = 0; t <= n; t++) { const x = a[0] + (b[0] - a[0]) * t / n, z = a[1] + (b[1] - a[1]) * t / n, i = cellOf(x), j = cellOf(z); if (p && p[0] === i && p[1] === j) continue; if (p && p[0] !== i && p[1] !== j) fn(p[1] * N + i, t / n); fn(j * N + i, t / n); p = [i, j]; } };
+const disc = (a, r, fn) => { for (let j = cellOf(a[1] - r); j <= cellOf(a[1] + r); j++) for (let i = cellOf(a[0] - r); i <= cellOf(a[0] + r); i++) if (Math.hypot(cellMid(i) - a[0], cellMid(j) - a[1]) < r) fn(j * N + i); };
+
+/** Returns {ok, why, cost, work}. cost in crore. */
+export function design(sim, type, pts, existing = []) {
+  const T = TOOLS[type], [a, b] = pts, cells = [], no = (why, cost = 0) => ({ ok: false, why, cost }), G = sim.ground;
+  for (const p of pts) if (Math.max(Math.abs(p[0]), Math.abs(p[1])) > HALF - 60) return no('Too close to the edge of the map.');
+  if (T.points === 2) {
+    if (!b) return no('');
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 30) return no('Too short.'); if (L > T.reach) return no(`Too long. The limit is ${T.reach} m.`);
+    if (type === 'pump') { if (existing.filter(w => w.type === 'pump').length > 11) return no('No more pumps.'); return { ok: true, cost: T.cost, work: { type, a, b, q: T.q } }; }
+    if (type === 'nallah') {
+      let inv = 1e9, dig = 0, n = 0, top = 0;
+      line(a, b, k => { const g = G[k]; if (sim.trench[k]) { inv = Math.min(inv, sim.bed0[k * 4]); cells.push({ k, y: sim.bed0[k * 4], cut: 0 }); return; } inv = Math.min(inv, g - 2); dig += g - inv; top = Math.max(top, g - inv); n++; cells.push({ k, y: inv, g }); });
+      const deep = dig / Math.max(1, n), cost = Math.max(1, Math.round(L / 100 * T.cost * (1 + Math.max(0, deep - 2.6) * .9) * 2) / 2);
+      if (top > 9) return no('That would be a tunnel. Try a route that goes downhill.', cost);
+      return { ok: true, cost, top, work: { type, a, b, cells } };
+    }
+    let lo = 1e9, bad = 0; line(a, b, k => { lo = Math.min(lo, G[k]); if (sim.trench[k]) bad++; });
+    if (bad) return no('A wall inside an underpass is just a closed underpass.');
+    const crest = lo + T.high; let dam = 0; line(a, b, k => { if (crest > G[k] + .1) { cells.push({ k, y: crest }); dam++; } });
+    return { ok: true, cost: Math.max(1, Math.round(L / 100 * T.cost * 2) / 2), work: { type, a, b, cells, crest } };
+  }
+  let lo = 1e9, hi = -1e9, n = 0, built = 0, tr = 0, wet = 0, road = 0; disc(a, T.r, k => { lo = Math.min(lo, G[k]); hi = Math.max(hi, G[k]); n++; built += 1 - sim.bed0[k * 4 + 1]; tr += sim.trench[k]; road += sim.flag[k * 4 + 1] / 255; });
+  if (tr) return no('There is an underpass here.');
+  if (type === 'johad') {
+    if (built / n > .07) return no('Somebody lives here. A johad needs open land.'); if (road / n > .05) return no('There is a main road here.'); if (hi - lo > 16) return no('Too steep for a pond.');
+    if (existing.some(w => w.type === 'johad' && Math.hypot(w.a[0] - a[0], w.a[1] - a[1]) < T.r * 2)) return no('There is already a johad here.');
+    disc(a, T.r, k => cells.push({ k, y: lo - T.deep })); return { ok: true, cost: T.cost, work: { type, a, r: T.r, cells, floor: lo - T.deep } };
+  }
+  if (built / n > .55) return no('This is all buildings. There is nothing to dig up.');
+  if (existing.some(w => w.type === 'soak' && Math.hypot(w.a[0] - a[0], w.a[1] - a[1]) < T.r * 1.5)) return no('Already soaking here.');
+  disc(a, T.r, k => { if (!(sim.flag[k * 4 + 1] > 80)) cells.push({ k }); }); return { ok: true, cost: T.cost, work: { type, a, r: T.r, cells } };
+}

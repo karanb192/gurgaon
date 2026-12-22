@@ -44,7 +44,7 @@ for r in R['roads']:
 road = down(ri); main = down(mi)
 trench = cut < -.05
 phi = np.clip(1 - cover, .06, 1); phi[trench] = 1
-bed = G - .15 * road
+bed = G - .4 * np.minimum(1, road * 1.5)
 
 def flood(b, seeds=None):
     """priority flood: filled surface, and the downstream neighbour of every cell"""
