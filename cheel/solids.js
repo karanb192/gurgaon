@@ -100,7 +100,9 @@ export class Solids {
     });
     const f = this.floor(x, z, y - RV);
     if (y < f.y + RV) { if (f.y + RV - y < 1.1) { y = f.y + RV; floor = f.kind; } else { const up = !this.blocked(p.x, y, p.z) && !this.blocked(p.x, (y + p.y) / 2, p.z, .1); if (up) p.y = y; hits.push({ x: 0, y: 0, z: 0, kind: 'stop', up }); return null; } }
-    if (this.blocked(x, y, z) || this.blocked((x + p.x) / 2, (y + p.y) / 2, (z + p.z) / 2, .1)) { const up = !this.blocked(p.x, y, p.z) && !this.blocked(p.x, (y + p.y) / 2, p.z, .1); if (up) p.y = y; hits.push({ x: 0, y: 0, z: 0, kind: 'stop', up }); return null; }
+    if (this.blocked(x, y, z) || this.blocked((x + p.x) / 2, (y + p.y) / 2, (z + p.z) / 2, .1)) {
+      if (y > p.y && !this.blocked(x, p.y, z) && !this.blocked((x + p.x) / 2, p.y, (z + p.z) / 2, .1)) { p.x = x; p.z = z; hits.push({ x: 0, y: -1, z: 0, kind: 'roof' }); return floor; } // a ceiling: slide along under it
+      const up = !this.blocked(p.x, y, p.z) && !this.blocked(p.x, (y + p.y) / 2, p.z, .1); if (up) p.y = y; hits.push({ x: 0, y: 0, z: 0, kind: 'stop', up }); return null; }
     p.x = x; p.y = y; p.z = z; return floor;
   }
 }

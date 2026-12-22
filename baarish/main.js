@@ -16,6 +16,7 @@ import { UI, $, SHUT, clock, deep } from './ui.js';
 const phone = matchMedia('(pointer:coarse)').matches || innerWidth < 700, still = matchMedia('(prefers-reduced-motion:reduce)').matches, BUDGET = 50;
 const q = { phone, mirror: !phone, range: phone ? 3200 : 9000, pr: Math.min(devicePixelRatio, phone ? 1.25 : 1.5) };
 const MONSOON = ['#5f6440', '#73735c', '#7b7a72', '#3f6424', '#3c5a25', '#3f6e2a', '#3c4f49', '#586a2a', '#74726a', '#6f6446', '#5f6440', '#55602f'];
+const VIEW = { x: 2190, z: -4130, d: 170, yaw: .1, pitch: .1 };
 const OVER = phone ? { x: -900, z: 300, d: 12500, yaw: 0, pitch: 1.12 } : { x: -1250, z: 500, d: 9000, yaw: 0, pitch: .98 }; // all nine chowks in one look
 const bar = p => $('load').querySelector('i').style.setProperty('--p', p);
 
@@ -132,7 +133,8 @@ $('b-again').onclick = plan;
 for (const k of ORDER) { const b = document.createElement('button'), s = document.createElement('span'); b.textContent = KINDS[k].name; s.textContent = KINDS[k].blurb; b.append(s); b.onclick = () => begin(makeStorm(k)); $('storms').append(b); }
 addEventListener('keydown', e => { if (e.repeat || e.metaKey || e.ctrlKey) return; if (e.code === 'Escape') { if (G.pts.length) { G.pts = []; works.preview(null, []); say(); } else if (G.tool && G.tool !== 'rain') pick(G.state === 'cloud' ? 'rain' : null); } if (e.code === 'KeyM') $('b-sound').click(); if (e.code === 'KeyF') $('b-map').click(); const n = +e.key; if (n >= 1 && n <= Object.keys(ui.tools).length && ['plan', 'run', 'cloud'].includes(G.state)) pick(Object.keys(ui.tools)[n - 1]); });
 
-function title() { G.storm = makeStorm('office'); G.curve = curveOf(G.storm); reset([]); G.tool = null; rig.hold = false; works.preview(null, []); ui.tip(0, 0, ''); mode('title'); $('storms').hidden = true; setMap(false); G.speed = 5; const s = sim.sites[3]; rig.go({ x: s.lx - 40, z: s.lz + 60, d: 420, yaw: .9, pitch: .27, spin: still ? 0 : .018 }, G.ready ? 2 : 0); }
+const FRONT = { name: '', start: 18.1, mins: 600, steady: 30, clouds: [[2230, -4100, 1700, 260, -20, 590, 0, 0]] }; // the title's own cloudburst, parked over Cyber City
+function title() { G.storm = FRONT; G.curve = curveOf(G.storm); reset([]); G.tool = null; rig.hold = false; works.preview(null, []); ui.tip(0, 0, ''); mode('title'); $('storms').hidden = true; setMap(false); G.speed = 5; rig.go({ ...VIEW, spin: still ? 0 : .004 }, G.ready ? 2 : 0); }
 
 // ---- every frame
 function draw(dt) {
@@ -153,7 +155,7 @@ function frame(now) {
   const raw = now - last, dt = Math.min(.1, raw / 1000); last = now; slow += (Math.min(raw, 200) - slow) * .05; if (slow > 30) cap = Math.max(2, cap * .985); else if (slow < 20) cap = Math.min(phone ? 6 : 16, cap + .02);
   rig.update(dt); const st = G.state, over = G.storm.mins * 60;
   if (st !== 'plan' && st !== 'result') {
-    acc += G.speed * (st === 'watch' ? 105 : 85) * dt; let n = Math.min(Math.floor(cap), Math.floor(acc)); acc = Math.min(acc - n, 20); n = Math.min(n, over - sim.steps);
+    acc += (st === 'title' ? sim.steps < 1500 ? 6 : .5 : G.speed) * (st === 'watch' ? 105 : 85) * dt; let n = Math.min(Math.floor(cap), Math.floor(acc)); acc = Math.min(acc - n, 20); n = Math.min(n, over - sim.steps);
     if (G.pour) { G.pour.k = Math.min(1, Math.max(0, G.pour.k + dt * (G.pour.off ? -1.6 : 2.2))); if (G.pour.off && !G.pour.k) G.pour = null; }
     if (n > 0) { advance(n); sim.updateView(); if (st === 'cloud') G.poured = sim.totals?.rain || 0; }
     if ((poll -= dt) < 0) { poll = .16; sim.poll().then(() => { if (sim.packed && G.state === st) { water.mark(sim.packed); if (st !== 'title') watchSites(); if (st === 'run' && G.shutN >= snapN && sim.steps > (snap?.at || 0) + 300) { snapN = G.shutN; snap = { at: sim.steps, d: sim.packed.slice() }; } } }); }

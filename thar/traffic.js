@@ -13,7 +13,7 @@ const MIX = {
   fast: { sedan: 22, suv: 22, hatch: 20, truck: 11, bus: 6, tempo: 7, bike: 8, rider: 5, auto: 3 },
   main: { hatch: 19, sedan: 14, suv: 14, auto: 17, scooter: 9, bike: 9, rider: 8, erick: 4, bus: 4, tempo: 5, truck: 2, milk: 2 },
   lane: { scooter: 18, bike: 13, rider: 12, auto: 14, hatch: 14, erick: 9, suv: 7, sedan: 5, tempo: 5, milk: 4, tractor: 1.5 },
-  dirt: { tractor: 4, bike: 3, milk: 2, scooter: 1 },
+  dirt: { tractor: 1.5, bike: 3, milk: 2, scooter: 1 },
 };
 const TINT = { hatch: ['#d8d6cf', '#c2c6c8', '#8c1f22', '#8f9497', '#2f4468', '#e6e3da', '#c26a2a'], sedan: ['#d8d6cf', '#25282c', '#8f9497', '#5a3a2c', '#e6e3da'], suv: ['#e0ded7', '#1d1f22', '#3a4148', '#7d1d20', '#e0ded7', '#8b8f91'], erick: ['#1f8a57', '#c2271f', '#2a62a8', '#1f8a57'], bus: ['#e9e6da', '#d8dfe2', '#c23a2b'], truck: ['#d9761b', '#c2571b', '#d99a1b', '#a8391f'], tempo: ['#e6e3da', '#d8d6cf', '#c9a227'], tractor: ['#b3231d', '#2a62a8', '#1d6b46'], scooter: ['#e6e3da', '#7d1d20', '#5b6b8c', '#d9a62e'], bike: ['#1b1c1e', '#7d1d20', '#24436b'], rider: ['#1b1c1e'], milk: ['#1b1c1e', '#7d1d20'], auto: ['#ffffff'] };
 const STOP = { x: 0, z: 0, wid: 0, len: 0, stop: true };
@@ -28,7 +28,7 @@ export class Traffic {
   }
   clear() { this.list.length = 0; this.cands.length = 0; this.ct = 0; }
   _candidates(x, z) {
-    const R = this.range, out = this.cands, f = this.f || { x: 0, z: -1 }; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .25][r.rank]; if (!w) return; const px = r.pts[i * 2] - x, pz = r.pts[i * 2 + 1] - z, fw = px * f.x + pz * f.z, sd = Math.abs(px * f.z - pz * f.x), line = sd < 26 + Math.abs(fw) * .12, g = (line ? (fw > 0 ? 7 : 3) : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 900); this.stops = this.w.city.signals.filter(q => Math.hypot(q[0] - x, q[1] - z) < R);
+    const R = this.range, out = this.cands, f = this.f || { x: 0, z: -1 }; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .06][r.rank]; if (!w) return; const px = r.pts[i * 2] - x, pz = r.pts[i * 2 + 1] - z, fw = px * f.x + pz * f.z, sd = Math.abs(px * f.z - pz * f.x), line = sd < 26 + Math.abs(fw) * .12, g = (line ? (fw > 0 ? 7 : 3) : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 900); this.stops = this.w.city.signals.filter(q => Math.hypot(q[0] - x, q[1] - z) < R);
   }
   spawn(x, z, near, cam) {
     const L = this.cands, n = L.length / 4; if (!n) return; const q = this.rand() * this.sum; let a = 0, b = n - 1; while (a < b) { const m = a + b >> 1; if (L[m * 4] < q) a = m + 1; else b = m; } const r = L[a * 4 + 1], i = L[a * 4 + 2], px = r.pts[i * 2], pz = r.pts[i * 2 + 1], d = Math.hypot(px - x, pz - z);
@@ -57,7 +57,7 @@ export class Traffic {
   /** car: the player's Vehicle. blocks: cows. cam: {x,z,f} hides spawning. */
   update(dt, car, blocks, cam, instant) {
     this.t += dt; const W = this.w.city, L = this.list, R = this.range; this.ct -= dt; if (this.ct <= 0 || !this.cands.length) { this.ct = 1.6; if (car.fwd) { const f = car.fwd(); this.f = car.vF < -3 ? { x: -f.x, z: -f.z } : f; } this._candidates(car.x, car.z); }
-    const want = Math.round(this.max * this.busy * (.25 + .75 * this.density)); if (instant) for (let i = 0; i < 400 && L.length < want; i++) this.spawn(car.x, car.z, 24); else for (let i = 0; i < 6 && L.length < want; i++) this.spawn(car.x, car.z, 80, cam);
+    const want = Math.round(this.max * this.busy * (.07 + .93 * this.density)); if (instant) for (let i = 0; i < 400 && L.length < want; i++) this.spawn(car.x, car.z, 24); else for (let i = 0; i < 6 && L.length < want; i++) this.spawn(car.x, car.z, 80, cam);
     const me = { x: car.x, z: car.z, y: car.y, vx: car.vx, vz: car.vz, len: 4.1, wid: 1.9, me: true };
     for (let q = L.length - 1; q >= 0; q--) {
       const a = L[q], d = Math.hypot(a.x - car.x, a.z - car.z); a.d = d; let gone = d > R + 40 || a.end || Math.max(Math.abs(a.x), Math.abs(a.z)) > W.half - 30; if (a.still > 25 && d > 60) gone = true; if (cam && d > 105 && (a.x - cam.x) * cam.f.x + (a.z - cam.z) * cam.f.z < -90) gone = true; if (gone && a.end && d < 120 && cam) { a.end = false; a.dir *= -1; a.i = clamp(a.i, a.dir > 0 ? 0 : 1, a.dir > 0 ? a.r.n - 2 : a.r.n - 1); if (a.r.oneway) a.wrong = !a.wrong; gone = false; a.u = 0; a.off = this._off(a); } if (gone) { L[q] = L.at(-1); L.pop(); continue; }

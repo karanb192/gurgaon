@@ -106,10 +106,12 @@ export class World {
   }
   // Some footprints lie across a road, or so far into it that a car cannot pass. Take those out so every road can be driven.
   _openRoads() {
-    const c = this.city, hit = new Map(), own = c._mapCount ?? Infinity;
-    for (const r of this.roads) if (r.rank !== 14) for (let i = 0; i < r.n - 1; i++) { if (Math.max(Math.abs(r.off[i]), Math.abs(r.off[i + 1])) > 1) continue; const dx = r.pts[i * 2 + 2] - r.pts[i * 2], dz = r.pts[i * 2 + 3] - r.pts[i * 2 + 1], n = Math.ceil(Math.hypot(dx, dz) / 2.5), y = c.ground(r.pts[i * 2], r.pts[i * 2 + 1]) + .5; for (let k = 0; k < n; k++) {
-        const px = r.pts[i * 2] + dx * k / n, pz = r.pts[i * 2 + 1] + dz * k / n; for (let q = 0; q < 4; q++) { // can a car squeeze past, a little to one side?
-          const h = c.collide(px, pz, r.rank < 8 ? 1 : .05, y); if (!h || h.id >= own) break; if (r.rank < 8 && Math.hypot(h.x - px, h.z - pz) < .9) { const g = c.collide(h.x, h.z, .97, y); if (!g || g.depth < .04) break; } hit.set(h.id, 1); c.skip.add(h.id); } } }
+    const c = this.city, hit = new Map(), own = c._mapCount ?? Infinity, B = c.b, G = c._bg, box = new Float32Array(B.n * 4); // boxes first: nearly every point is clear
+    for (let i = 0; i < B.n; i++) { let a = 1e9, b = 1e9, e = -1e9, f = -1e9; for (let k = B.start[i]; k < B.start[i + 1]; k++) { const x = B.xz[k * 2], z = B.xz[k * 2 + 1]; if (x < a) a = x; if (x > e) e = x; if (z < b) b = z; if (z > f) f = z; } box.set([a - 1, b - 1, e + 1, f + 1], i * 4); }
+    const near = (x, z) => { const l = G.map.get(Math.floor((z + c.half) / G.C) * G.G + Math.floor((x + c.half) / G.C)); if (l) for (const i of l) if (x > box[i * 4] && x < box[i * 4 + 2] && z > box[i * 4 + 1] && z < box[i * 4 + 3]) return true; return false; };
+    for (const r of this.roads) if (r.rank !== 14) for (let i = 0; i < r.n - 1; i++) { if (Math.max(Math.abs(r.off[i]), Math.abs(r.off[i + 1])) > 1) continue; const dx = r.pts[i * 2 + 2] - r.pts[i * 2], dz = r.pts[i * 2 + 3] - r.pts[i * 2 + 1], n = Math.ceil(Math.hypot(dx, dz) / 3.5), y = c.ground(r.pts[i * 2], r.pts[i * 2 + 1]) + .5; for (let k = 0; k < n; k++) {
+        const px = r.pts[i * 2] + dx * k / n, pz = r.pts[i * 2 + 1] + dz * k / n; if (near(px, pz)) for (let q = 0; q < 4; q++) { // can a car squeeze past, a little to one side?
+          const h = c.collide(px, pz, r.rank < 8 ? 1 : .05, y); if (!h || h.id >= own) break; if (r.rank < 8 && Math.hypot(h.x - px, h.z - pz) < .75) { const g = c.collide(h.x, h.z, .97, y); if (!g || g.depth < .04) break; } hit.set(h.id, 1); c.skip.add(h.id); } } }
     return hit.size;
   }
 
@@ -181,7 +183,7 @@ export class World {
         const side = r.oneway ? -1 : (rnd(r.id, k, 44) < .5 ? 1 : -1); for (const d of [w + 7.5, w + 11, w + 5]) { const p = at(t, side * d); if (this._onRoad(p.x, p.z, null, 5.2) || !this.clear(p.x, p.z, 5.5, 0)) continue; lastBoard = true; c.boards.push({ x: p.x, z: p.z, yaw: Math.atan2(-ux, -uz) + (side < 0 ? Math.PI : 0) + .24, text: Math.floor(rnd(r.id, k, 45) * 1e6) }); solid({ kind: 'pole', x: p.x, z: p.z, r: .35, y0: city.ground(p.x, p.z) - 1, y1: city.ground(p.x, p.z) + 11 }); return; }
       });
       // heaps of construction rubble: officially a nuisance, unofficially a ramp
-      if (r.rank >= 3 && r.rank <= 14 && nearEnd > 10) every(r.cls === 'track' ? 150 : 520, 50 + rnd(r.id, 8) * 100, (t, k) => {
+      if (r.rank >= 3 && r.rank <= 14 && nearEnd > 10) every(r.cls === 'track' ? 85 : 520, 50 + rnd(r.id, 8) * 100, (t, k) => {
         if (rnd(r.id, k, 51) > .5) return; const p = at(t, (r.cls === 'track' ? .1 : 1) * (rnd(r.id, k, 52) < .5 ? -1 : 1) * (w + 2.2)); if (r.cls !== 'track' && (this._onRoad(p.x, p.z, r, 1) || !this.clear(p.x, p.z, 4.2, 0))) return; if (!this.clear(p.x, p.z, 2.6, 0)) return;
         c.bumps.push({ kind: 'heap', x: p.x, z: p.z, ux, uz, w: 3.6, h: 1.05, len: 4.2, yaw, y: city.ground(p.x, p.z) });
       });

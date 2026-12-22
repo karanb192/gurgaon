@@ -28,6 +28,8 @@ export class Rig {
   }
 }
 
+const leafy = (l, x, z) => { for (const s of l) if (s.kind === 'tree' && Math.abs(s.x - x) < 2 && Math.abs(s.z - z) < 2) return true; return false; };
+
 export class Cam {
   constructor(camera, city) { this.c = camera; this.city = city; this.mode = 0; this.yaw = 0; this.pos = new THREE.Vector3(); this.look = new THREE.Vector3(); this.ox = this.oy = 0; this.idle = 9; this.shake = 0; this.back = false; this.fresh = true; this.t = 0; this.lift = 0; this.near = 1; }
   drag(dx, dy) { this.ox -= dx * .0055; this.oy = clamp(this.oy + dy * .004, -.45, 1.1); this.idle = 0; }
@@ -41,7 +43,7 @@ export class Cam {
       const cp = Math.cos(car.pitch), X = .36, Y = 1.50, Zf = -.02, y = car.y + Y + Zf * car.pitch - X * car.roll; c.position.set(car.x + f.rx * X + f.x * Zf, y + sy * .6, car.z + f.rz * X + f.z * Zf); c.rotation.order = 'YXZ'; const lead = clamp(car.steer * -.35, -.2, .2); c.rotation.set(car.pitch * .75 - .055 - this.oy * .6 + sy * .3, car.yaw + turn + lead * Math.min(1, v / 8), -car.roll * .7); this._fov(74 + Math.min(10, v * .25), dt); this.fresh = false; void cp; return; }
     const wheel = this.mode === 3, far = this.mode === 1, d0 = wheel ? 3.7 : (far ? 10.5 : 6.9) + Math.min(1.7, v * .045) + (c.aspect < 1 ? 1.9 : 0), h0 = wheel ? .85 : (far ? 4.1 : 2.75) + this.oy * 5, a = this.yaw + turn + (wheel ? 2.5 : 0); let d = d0; const tx = car.x + (wheel ? f.rx * .7 : 0), tz = car.z + (wheel ? f.rz * .7 : 0), bx = Math.sin(a), bz = Math.cos(a);
     this.vy ??= car.y; if (this.fresh || Math.abs(this.vy - car.y) > 5) this.vy = car.y; this.vy += (car.y - this.vy) * (1 - Math.exp(-dt * (car.air ? 5 : 11))); const top = this.vy + h0;
-    for (let k = 1; k <= 6; k++) { const q = d0 * k / 6, X = tx + bx * q, Z = tz + bz * q; if (this.city.collide(X, Z, .35, this.vy + 1 + (h0 - 1) * k / 6)) { d = Math.max(1.6, q - d0 / 6); break; } } this.near += (d / d0 - this.near) * (1 - Math.exp(-dt * (d / d0 < this.near ? 14 : 2))); d = d0 * this.near;
+    for (let k = 1; k <= 6; k++) { const q = d0 * k / 6, X = tx + bx * q, Z = tz + bz * q; if (this.city.collide(X, Z, .35, this.vy + 1 + (h0 - 1) * k / 6) || k > 2 && leafy(car.world.near.solids, X, Z)) { d = Math.max(1.6, q - d0 / 6); break; } } this.near += (d / d0 - this.near) * (1 - Math.exp(-dt * (d / d0 < this.near ? 14 : 2))); d = d0 * this.near;
     let px = tx + bx * d, pz = tz + bz * d, py = top + (1 - this.near) * 1.2; const s = this.city.surface(px, pz, Math.min(py, car.y + 1.2)); if (s.y + .45 > py) py = s.y + .45; if (car.on === 'under') { const slab = this.city.surface(px, pz, py + .9); if (slab.kind === 'slab' || slab.y > py - .3 && slab.y > car.y + 2) py = Math.min(py, slab.y - .75); }
     this.lift += (py - this.lift) * (this.fresh ? 1 : 1 - Math.exp(-dt * 16)); c.position.set(px + sx, this.lift + sy, pz); c.up.set(0, 1, 0); this.look.set(car.x + f.x * (wheel ? 1.4 : 1.2 + v * .05), this.vy + (wheel ? .55 : far ? 1.2 : 1.5) + car.pitch * .8, car.z + f.z * (wheel ? 1.4 : 1.2 + v * .05)); if (this.back || Math.abs(this.ox) > .5) this.look.set(car.x, this.vy + 1.2, car.z); c.lookAt(this.look); c.rotation.order = 'XYZ'; c.rotateZ(clamp(-car.steer * Math.min(1, v / 16) * .05, -.035, .035)); this._fov((far ? 56 : 58) + Math.min(17, v * .42), dt); this.fresh = false;
   }

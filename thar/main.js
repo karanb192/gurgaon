@@ -34,7 +34,7 @@ export async function boot() {
   const act = {
     startAt(p) { begin(); act.jump(p); }, paint(c) { rig.color(c); store.set('paint', c); },
     route(p) { act.map(false); if (game.ride) game.drop(true); if (!nav.set(p.x, p.z, p.name, car)) { nav.clear(); ui.say('No road goes there from here. Try Jump there.', 'plain'); } else { const e = nav.path.at(-1); nav.to.gx = e.x; nav.to.gz = e.z; ui.hint(['Follow the yellow line on the small map'], 4000); } },
-    async jump(p) { act.map(false); if (game.ride) game.drop(true); nav.clear(); await teleport(p.x, p.z); ui.say(p.hi ? p : p.name, p.hi ? 'place' : 'plain'); if (p.hi && !game.s.found.includes(p.name)) { game.s.found.push(p.name); game.save(); } },
+    async jump(p) { act.map(false); if (game.ride) game.drop(true); nav.clear(); await teleport(p.x, p.z, undefined, undefined, p.rank); ui.say(p.hi ? p : p.name, p.hi ? 'place' : 'plain'); if (p.hi && !game.s.found.includes(p.name)) { game.s.found.push(p.name); game.save(); } },
     map(on) { if (on && mode !== 'drive') return; $('map').hidden = !on; paused = on; snd.pause(on); clearKeys(); if (on) ui.openMap(car, game, nav); },
   };
   const ui = new UI(city, index, places, act); ui.game = game; const paint = PAINTS.find(p => p[1] === store.get('paint')) || PAINTS[0]; rig.color(paint[1]); rig.dust = .04; ui.paint(paint[1]);
@@ -43,8 +43,8 @@ export async function boot() {
   /** Metres of clear road straight ahead, up to 80. */
   const open = yaw => { let d = 0; while (d < 80 && !city.collide(car.x - Math.sin(yaw) * (d + 4), car.z - Math.cos(yaw) * (d + 4), 1, car.y + .5)) d += 4; return d; };
   /** Put the car on the road nearest to x,z, or exactly there when yaw is given. */
-  async function teleport(x, z, yaw, y) {
-    if (yaw === undefined) { const flat = r => Math.abs(r.off[r.n >> 1]) < 1, r = city.nearestRoad(x, z, 120, r => r.rank < 6 && r.length > 60 && flat(r)) || city.nearestRoad(x, z, 900, r => r.rank < 8 && r.width >= 5 && r.length > 25 && Math.abs(r.off[r.n >> 1]) < 1) || city.nearestRoad(x, z, 1500); if (r) { car.place(r.x, r.z, Math.atan2(-r.dx, -r.dz), r.y + .3); car.recover(); if (!r.road.oneway) { const a = open(car.yaw); if (a < 60) { car.yaw += Math.PI; car.recover(); if (open(car.yaw) < a) { car.yaw += Math.PI; car.recover(); } } } } else car.place(x, z, 0); } else car.place(x, z, yaw, y);
+  async function teleport(x, z, yaw, y, rank) {
+    const dirt = rank === 14 && city.nearestRoad(x, z, 80, r => r.rank === 14); if (dirt) car.place(dirt.x, dirt.z, Math.atan2(-dirt.dx, -dirt.dz), dirt.y + .3); else if (yaw === undefined) { const flat = r => Math.abs(r.off[r.n >> 1]) < 1, r = city.nearestRoad(x, z, 120, r => r.rank < 6 && r.length > 60 && flat(r)) || city.nearestRoad(x, z, 900, r => r.rank < 8 && r.width >= 5 && r.length > 25 && Math.abs(r.off[r.n >> 1]) < 1) || city.nearestRoad(x, z, 1500); if (r) { car.place(r.x, r.z, Math.atan2(-r.dx, -r.dz), r.y + .3); car.recover(); if (!r.road.oneway) { const a = open(car.yaw); if (a < 60) { car.yaw += Math.PI; car.recover(); if (open(car.yaw) < a) { car.yaw += Math.PI; car.recover(); } } } } else car.place(x, z, 0); } else car.place(x, z, yaw, y);
     traffic.clear(); await city.warm(car.x, car.z, low ? 500 : 900); dress.warm(car.x, car.z); traffic.update(.016, car, [], null, true); cam.fresh = true; car.events.length = 0; skids.last.fill(null); pilot = null; world.near.x = 1e9; world.focus(car.x, car.z); return car;
   }
   // ---- where the title and the first drive begin: the highway below Cyber City
@@ -120,7 +120,7 @@ export async function boot() {
   const api = window.__game = {
     ready: false, hold: false, car, city, world, traffic, dress, snd, sky, cam, nav, game, ui, rig, scene, renderer, camera, places, marks, low,
     get state() { return { mode, x: car.x, y: car.y, z: car.z, speed: car.speed, kmh: car.speed * 3.6, heading: ((-car.yaw * 57.2958) % 360 + 360) % 360, yaw: car.yaw, on: car.on, road: car.road?.name || car.road?.cls || '', air: car.air, hour: sky.hour, traffic: traffic.list.length, fps: Math.round(fps), ratio, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
-    begin, teleport: async (x, z, yaw, y) => { begin(); await teleport(x, z, yaw, y); return api.state; }, find: n => places.find(p => p.name === n), jump: n => act.jump(places.find(p => p.name === n)),
+    begin, teleport: async (x, z, yaw, y, rank) => { begin(); await teleport(x, z, yaw, y, rank); return api.state; }, find: n => places.find(p => p.name === n), jump: n => act.jump(places.find(p => p.name === n)),
     /** Run the game forward without waiting for real time. input: {throttle, brake, steer, hand} */
     step(sec = 1, input) { api.hold = true; const n = Math.round(sec * 60); for (let i = 0; i < n; i++) { const real = control; void real; if (input) { keys.clear(); touch.gas = input.throttle || 0; touch.brake = input.brake || 0; touch.steer = input.steer || 0; touch.hand = input.hand || 0; } left = sim(1 / 60); if (i % 3 === 0 || i === n - 1) draw(1 / 20); } renderer.render(scene, camera); touch.gas = touch.brake = touch.steer = touch.hand = 0; api.hold = false; last = performance.now(); return api.state; },
     auto(on = true) { pilot = on ? new Autopilot(world, car) : null; if (pilot && !pilot.startHere()) pilot = null; if (!on) { car.input.throttle = car.input.brake = car.input.steer = 0; } return !!pilot; }, hour(h) { sky.set(h); flow = false; }, pause,
