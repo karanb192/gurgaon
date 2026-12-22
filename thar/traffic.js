@@ -22,9 +22,9 @@ const pickW = (m, r) => { let s = 0; for (const k in m) s += m[k]; r *= s; for (
 const small2 = k => KIND[k].n >= .9;
 
 export class Traffic {
-  constructor(scene, world, mat, models, o) {
-    this.w = world; this.models = models; this.max = o.max; this.range = o.range; this.list = []; this.cands = []; this.ct = 0; this.busy = 1; this.t = 0; this.on = o.on || (() => {}); this.rand = o.rand || Math.random; this.wrongs = 1;
-    if (scene) { this.h = {}; for (const k in models) this.h[k] = new Herd(scene, models[k].shape, mat, k in { hatch: 1, sedan: 1, suv: 1, auto: 1, bike: 1, scooter: 1, rider: 1 } ? 40 : 18); this.backs = [0, 1, 2].map(i => truckBack(scene, i)); }
+  constructor(scene, world, mat, models, o, far = null) {
+    this.near = o.near || 45; this.w = world; this.models = models; this.max = o.max; this.range = o.range; this.list = []; this.cands = []; this.ct = 0; this.busy = 1; this.t = 0; this.on = o.on || (() => {}); this.rand = o.rand || Math.random; this.wrongs = 1;
+    if (scene) { this.h = {}; for (const k in models) this.h[k] = new Herd(scene, models[k].shape, mat, k in { hatch: 1, sedan: 1, suv: 1, auto: 1, bike: 1, scooter: 1, rider: 1 } ? 40 : 18); if (far) { this.hf = {}; for (const k in far) this.hf[k] = new Herd(scene, far[k].shape, mat, k in { bus: 1, truck: 1, tractor: 1 } ? 20 : 46); } this.backs = [0, 1, 2].map(i => truckBack(scene, i)); }
   }
   clear() { this.list.length = 0; this.cands.length = 0; this.ct = 0; }
   _candidates(x, z) {
@@ -89,13 +89,13 @@ export class Traffic {
   horn(car) { const f = car.fwd(); for (const a of this.list) { const dx = a.x - car.x, dz = a.z - car.z, fw = dx * f.x + dz * f.z, sd = Math.abs(dx * f.rx + dz * f.rz); if (fw > 0 && fw < 34 && sd < 3.4) { a.rush = 2.5; if (!a.shift2 && !a.wrong) { a.shift2 = clamp(-1.7, -a.r.width / 2 + a.wid / 2 - a.off, 0); a.shiftT = 2.5; } if (this.rand() < .3) this.on('honk', a, 0); } } }
   bodies(x, z, out) { for (const a of this.list) if (Math.abs(a.x - x) < 12 && Math.abs(a.z - z) < 12) out.push(a); }
   draw(night, glow, cam) {
-    const H = this.h; for (const k in H) H[k].begin(); for (const b of this.backs) b.begin(); const blink = this.t * 1.6 % 1 < .5 ? 1 : 0;
+    const H = this.h, F = this.hf || H; for (const k in H) { H[k].begin(); F[k].begin(); } for (const b of this.backs) b.begin(); const blink = this.t * 1.6 % 1 < .5 ? 1 : 0;
     for (const a of this.list) {
-      const h = H[a.kind], c = a.tint, lamps = night > .25 || a.wrong ? 1 : 0; h.put(a.x, a.y, a.z, a.yaw, c, a.pitch, -a.roll, 1, 1, 1, [a.brake, lamps, blink && (a.turn || a.wrong) ? 1 : 0, a.dust]);
+      const h = (Math.abs(a.x - cam.x) + Math.abs(a.z - cam.z) < this.near * 1.3 ? H : F)[a.kind], c = a.tint, lamps = night > .25 || a.wrong ? 1 : 0; h.put(a.x, a.y, a.z, a.yaw, c, a.pitch, -a.roll, 1, 1, 1, [a.brake, lamps, blink && (a.turn || a.wrong) ? 1 : 0, a.dust]);
       if (a.kind === 'truck') { const s = Math.sin(a.yaw), k = Math.cos(a.yaw), z = 4.205; this.backs[a.back].put(a.x + s * z, a.y + 1.92 - a.pitch * z, a.z + k * z, a.yaw, null, a.pitch, -a.roll); }
       if (glow && lamps) { const f0 = -Math.sin(a.yaw), f1 = -Math.cos(a.yaw), r0 = -f1, r1 = f0, dx = cam.x - a.x, dz = cam.z - a.z, l = Math.hypot(dx, dz) || 1, face = (dx * f0 + dz * f1) / l, two = a.wid > 1.4 ? a.wid * .34 : 0, hy = a.len > 7 ? 1 : .8, n = Math.max(night, a.wrong ? .5 : 0); if (face > .05) for (const s of two ? [1, -1] : [0]) glow.put(a.x + f0 * a.len * .5 + r0 * s * two, a.y + hy, a.z + f1 * a.len * .5 + r1 * s * two, 1, .9, .7, 1.5 * face ** 1.5 * n); else for (const s of two ? [1, -1] : [0]) glow.put(a.x - f0 * a.len * .5 + r0 * s * two * 1.2, a.y + hy, a.z - f1 * a.len * .5 + r1 * s * two * 1.2, 1, .10, .05, (.35 + a.brake * .8) * n); if (l < 150) glow.pool(a.x + f0 * (a.len * .5 + 5), a.y, a.z + f1 * (a.len * .5 + 5), a.yaw, a.pitch, (two ? 1 : .6) * night); }
     }
-    for (const k in H) H[k].end(); for (const b of this.backs) b.end();
+    for (const k in H) { H[k].end(); F[k].end(); } for (const b of this.backs) b.end();
   }
 }
 

@@ -31,8 +31,10 @@ try { const L = await import('../lib/landmarks.js'); L.addLandmarks(city); } cat
 scene.add(city.build({ palette: MONSOON, range: q.range, treeRange: phone ? 600 : 1800, nearTrees: phone ? 60 : 260, treeColors: ['#4c6b2b', '#56682f', '#436426'], shadows: false }));
 const sky = new Sky(scene, city, q), sim = new FloodSim(r, city, grid, SITES.map(s => ({ ...s }))), works = new Works(scene, city, sim, grid.drains), water = new Water(scene, r, city, sim, q), streaks = new Streaks(scene, phone ? 1800 : 6500), rig = new Rig(cam, city, canvas), traffic = new Traffic(scene, city, sim, q), commute = new Commute(city, sim), sound = new Sound();
 for (const [i, s] of sim.sites.entries()) { // stand back along the underpass, so a visit looks into it
-  s.y = city.ground(s.lx, s.lz); let xx = 0, xz = 0, zz = 0; for (const k of sim.siteCells[i]) { const x = cellMid(k % N) - s.lx, z = cellMid(k / N | 0) - s.lz; if (Math.hypot(x, z) > 130) continue; xx += x * x; xz += x * z; zz += z * z; } const a = .5 * Math.atan2(2 * xz, xx - zz); s.yaw = Math.atan2(Math.cos(a), Math.sin(a)) + .32;
+  s.y = city.ground(s.lx, s.lz); let xx = 0, xz = 0, zz = 0; for (const k of sim.siteCells[i]) { const x = cellMid(k % N) - s.lx, z = cellMid(k / N | 0) - s.lz; if (Math.hypot(x, z) > 130) continue; xx += x * x; xz += x * z; zz += z * z; } const a = .5 * Math.atan2(2 * xz, xx - zz); s.yaw = Math.atan2(Math.cos(a), Math.sin(a)) + .32; let best = 1e9; s.vx = s.lx; s.vz = s.lz;
+  for (const k of sim.siteCells[i]) { const x = cellMid(k % N), z = cellMid(k / N | 0), g = city.ground(x, z), u = city.surface(x, z, g + 1.5), v = sim.bed[k * 4] - g + Math.hypot(x - s.lx, z - s.lz) / 160; if (u.kind === 'under' && v < best) { best = v; s.vx = x; s.vz = z; if (u.road) { const n = city.nearestRoad(x, z, 14, q => q === u.road); if (n) s.yaw = Math.atan2(n.dx, n.dz) + .3; } } }
 }
+const soaked = [city.materials.concrete, city.metroMesh?.material].filter(Boolean).map(m => [m, m.color.clone()]); // the engine wets streets and walls; bridges and lids are done here
 sky.onThunder = d => sound.thunder(d);
 
 const G = window.__game = { ready: false, state: 'load', THREE, city, sim, sky, water, works, rig, traffic, commute, r, cam, scene, AIR, SITES, TOOLS, design, makeStorm, sound, q,
@@ -75,7 +77,7 @@ function drive() {
 }
 async function photo() {
   const R = G.result, w = R.sites.reduce((a, s, i) => s.peak > R.sites[a].peak ? i : a, 0), s = sim.sites[w], keep = { ...rig.now }, a = cam.aspect, f = cam.fov, P = r.getPixelRatio(); R.where = SITES[w].name + (R.sites[w].peak > .05 ? ', ' + deep(R.sites[w].peak) : ''); busy = true;
-  r.setPixelRatio(1); r.setSize(1080, 610, false); cam.aspect = 1080 / 610; cam.fov = 46; cam.updateProjectionMatrix(); rig.go({ x: s.lx, z: s.lz, d: 230, yaw: s.yaw, pitch: .3 }, 0); rig.push = 0; rig.place(); await city.warm(s.lx, s.lz, 1200); for (let i = 0; i < 6; i++) city.update(cam, 30); draw(.016);
+  r.setPixelRatio(1); r.setSize(1080, 610, false); cam.aspect = 1080 / 610; cam.fov = 46; cam.updateProjectionMatrix(); rig.go({ x: s.vx, z: s.vz, d: 130, yaw: s.yaw, pitch: .27 }, 0); rig.push = 0; rig.place(); await city.warm(s.lx, s.lz, 1200); for (let i = 0; i < 6; i++) city.update(cam, 30); draw(.016);
   const c = document.createElement('canvas'); c.width = 1080; c.height = 610; c.getContext('2d').drawImage(r.domElement, 0, 0); r.setPixelRatio(P); cam.fov = f; cam.aspect = a; size(); rig.go(keep, 0); busy = false; return card(c, R, G.driveText);
 }
 const note = t => { $('r-note').textContent = t; };
@@ -104,7 +106,7 @@ function build(d) { d.work.cost = money(d); G.list = [...G.list, d.work]; sim.se
 rig.onTap = (x, y) => place(x, y); rig.onHover = aim; rig.onMove = () => { tourT = 25; };
 
 // ---- looking around
-function visit(i, close) { const s = sim.sites[i]; tourT = 14; rig.go({ x: s.lx, z: s.lz, d: phone ? 420 : 300, yaw: s.yaw ?? .6, pitch: .36, spin: still ? 0 : .02 }, 2.4); }
+function visit(i, close) { const s = sim.sites[i]; tourT = 14; rig.go({ x: s.vx, z: s.vz, d: phone ? 210 : 170, yaw: s.yaw, pitch: .3, spin: still ? 0 : .02 }, 2.4); }
 G.visit = visit; G.pick = pick;
 const setMap = on => { mapOn = on ? 1 : 0; $('b-map').setAttribute('aria-pressed', !!on); };
 const speedBtn = s => { for (const b of $('h-speed').children) b.setAttribute('aria-pressed', +b.dataset.s === s); };
@@ -135,7 +137,7 @@ function title() { G.storm = makeStorm('office'); G.curve = curveOf(G.storm); re
 function draw(dt) {
   const min = sim.steps / 60, plann = G.state === 'plan', w = plann || G.state === 'result' && min >= G.storm.mins ? DRY : rain, local = rainMM(w, cam.position.x, cam.position.z), wet = plann ? .35 : Math.min(1, min / 12);
   G.gloom = plann ? .25 : G.state === 'title' ? .9 : Math.min(1, min / 14); sky.set(plann ? 12.5 : G.storm.start + (G.state === 'cloud' ? Math.min(2.5, min / 60) : min / 60), G.gloom); city.uniforms.uNight.value = sky.night * .8; city.uniforms.uWet.value = wet; if (city.uniforms.uTime) city.uniforms.uTime.value += dt;
-  const h = cam.position.y - rig.gy; r.toneMappingExposure = 1 + .35 * Math.min(1, Math.max(0, (h - 300) / 2500));
+  const k = 1 - .38 * wet; for (const [m, c] of soaked) m.color.copy(c).multiplyScalar(k); const h = cam.position.y - rig.gy; r.toneMappingExposure = 1 + .35 * Math.min(1, Math.max(0, (h - 300) / 2500));
   sky.update(dt, cam, w, still); const px = 2 * Math.tan(cam.fov * Math.PI / 360) / innerHeight; streaks.u.uPx.value = px / q.pr; streaks.update(dt, local, sky); works.update(px);
   water.u.uMap.value += (Math.max(mapOn, .55 * Math.min(1, Math.max(0, (h - 1100) / 3000))) - water.u.uMap.value) * Math.min(1, dt * 6);
   traffic.update(G.speed || G.state === 'result' ? dt : 0, cam, rig.now, Math.max(sky.night, wet * .5), AIR.uMisc.value.y);

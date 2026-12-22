@@ -28,7 +28,7 @@ export class Story {
     }); return best;
   }
   _food() {
-    this.food = []; const put = (x, z, R = 190) => { if (this.food.some(o => Math.hypot(o.x - x, o.z - z) < 420)) return; const r = this._roof(x, z, R, 5, 24, 130); if (!r || this.food.some(o => Math.hypot(o.x - r.x, o.z - r.z) < 330)) return; const k = this.food.length; this.food.push({ x: r.x, y: r.y + .95, z: r.z, kind: k % FOOD.length, ready: 0, a: hash(k + 40) * 6.28, id: k }); };
+    this.food = []; const put = (x, z, R = 190) => { if (this.food.some(o => Math.hypot(o.x - x, o.z - z) < 420)) return; const r = this._roof(x, z, R, 5, 24, 130); if (!r || this.food.some(o => Math.hypot(o.x - r.x, o.z - r.z) < 330)) return; const k = this.food.length; this.food.push({ x: r.x, y: r.y + .95, z: r.z, kind: k % FOOD.length, ready: 0, a: hash(k + 40) * 6.28, id: k, plume: this.air.plume(r.x, r.z, r.y) }); };
     for (const [x, z] of [[1760, -3340], [1560, -3150], [2010, -2800], [2520, -3300], [1500, -2650], [2260, -1900], [1560, -1450], [3200, -3300]]) put(x, z, 260); for (let k = 0; k < 400 && this.food.length < 46; k++) put((hash(k * 2.1) - .5) * 10200, (hash(k * 3.7 + 9) - .5) * 10200);
   }
   _patangs() {
@@ -51,9 +51,10 @@ export class Story {
   }
   _eat(dt) {
     const f = this.f, p = f.p; let best = null, bd = 1e9; this.reach = 0;
-    for (const o of this.food) { if (o.ready > this.t) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; best = o; } } this.near = best; this.nearD = bd; if (!best || this.carry) return;
+    for (const o of this.food) { o.plume.on = this.carry || o.ready > this.t ? 1 : .2; if (o.ready > this.t) continue; // the kitchen's hot air should help you leave, not blow you off the plate
+      const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; best = o; } } this.near = best; this.nearD = bd; if (!best || this.carry) return;
     const dy = p.y - best.y; if (bd < 26 && dy < 14 && dy > -4) this.reach = clamp(1.4 - bd / 22, 0, 1);
-    if (bd < 3.6 && dy > -1.5 && dy < 4.2) { this.carry = { what: 'food', kind: best.kind }; best.ready = this.t + 100; this.say('grab', { food: FOOD[best.kind][0], shout: FOOD[best.kind][1], at: best }); this._rouse(best); if (f.perched) { f.perched = null; f.v.y = 5; } }
+    if (bd < 4.4 && dy > -1.5 && dy < 5.2) { this.carry = { what: 'food', kind: best.kind }; best.ready = this.t + 100; this.say('grab', { food: FOOD[best.kind][0], shout: FOOD[best.kind][1], at: best }); this._rouse(best); if (f.perched) { f.perched = null; f.v.y = 5; } }
   }
   _home(dt) {
     const f = this.f, p = f.p, N = this.nest, d = Math.hypot(N.x - p.x, N.z - p.z), dy = p.y - N.y; this.nestD = Math.hypot(d, dy); if (f.perched !== 'nest') { this.stay = 0; if (this.nestD > 16) this.armed = true; }
@@ -89,13 +90,13 @@ export class Story {
       let tx, ty, tz, top = 9; const d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z);
       if (c.mode === 'home') { // idling round the nearest meal
         if (!N) continue; if (c.home !== N) { if (d > 130 || c.home === null) { c.home = N; c.x = N.x + Math.cos(c.i) * 20; c.z = N.z + Math.sin(c.i) * 20; c.y = N.y + 9; } else if (c.home && this.nearD < 500) c.home = N; } const H = c.home || N, w = this.t * .5 + c.i * 1.05, r = 15 + 5 * Math.sin(this.t * .2 + c.i * 2); tx = H.x + Math.cos(w) * r; tz = H.z + Math.sin(w) * r; ty = H.y + 9 + 3 * Math.sin(this.t * .4 + c.i); top = 8.5;
-      } else if (c.mode === 'chase') { c.t -= dt; const q = c.t > 0 ? 1 : 0, a = c.i * 1.9 + this.t * .9; tx = p.x + f.v.x * .35 + Math.cos(a) * (q * 14 + 1); tz = p.z + f.v.z * .35 + Math.sin(a) * (q * 14 + 1); ty = p.y + 1.2 + q * 5 + Math.sin(this.t * 2 + c.i); top = 13.2; if (h > 190) top = 8; if (d > 170) { c.mode = 'flee'; c.t = 5; } if (d < 40) close++; }
+      } else if (c.mode === 'chase') { c.t -= dt; const q = c.t > 0 ? 1 : 0, a = c.i * 1.9 + this.t * .9; tx = p.x + f.v.x * .35 + Math.cos(a) * (q * 14 + 1); tz = p.z + f.v.z * .35 + Math.sin(a) * (q * 14 + 1); ty = p.y + 1.2 + q * 5 + Math.sin(this.t * 2 + c.i); top = 12.8; if (h > 190) top = 8; if (d > 170) { c.mode = 'flee'; c.t = 5; } if (d < 40) close++; }
       else { c.t -= dt; const l = Math.hypot(c.x - p.x, c.z - p.z) || 1; tx = c.x + (c.x - p.x) / l * 40; tz = c.z + (c.z - p.z) / l * 40; ty = this.city.ground(c.x, c.z) + 25; top = 12; if (c.t < 0) { c.mode = 'home'; c.home = N; } }
       const ex = tx - c.x, ey = ty - c.y, ez = tz - c.z, l = Math.hypot(ex, ey, ez) || 1, v = Math.min(top, l * 1.4), k = 1 - Math.exp(-dt * 2.6); c.vx += (ex / l * v - c.vx) * k; c.vy += (clamp(ey / l * v, -9, 5.5) - c.vy) * k; c.vz += (ez / l * v - c.vz) * k; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt;
       const fl = this.city.ground(c.x, c.z) + 3; if (c.y < fl) c.y = fl; if (this.solids.city.buildingAt(c.x, c.z) >= 0) { const T = this.city.top(this.city.buildingAt(c.x, c.z)) + 2; if (c.y < T && T - c.y < 60) c.y += Math.min(T - c.y, 14 * dt); }
       const hd = Math.atan2(c.vx, -c.vz); c.bk = clamp(Math.atan2(Math.sin(hd - c.hd), Math.cos(hd - c.hd)) / dt * .25, -.9, .9) * .2 + c.bk * .8; c.hd = hd; c.d = d;
       if (d < 2.4 && c.mode !== 'flee' && !f.perched) { // a diving kite wins, a slow one gets pecked
-        const rel = Math.hypot(f.v.x - c.vx, f.v.y - c.vy, f.v.z - c.vz); if (f.V > 19 && rel > 9) { c.mode = 'flee'; c.t = 9; this.scared++; this.say('scare', { n: this.scared, at: c }); } else if (c.mode === 'chase' && c.t <= 0 && this.t > this.sore) { c.t = 4; this.sore = this.t + 2.4; f.roll += (c.i % 2 ? 1 : -1) * 1.6; f.strength = Math.max(0, f.strength - 35); this.pecks++; this.say('peck', { n: this.pecks }); if (this.pecks >= 5 && this.carry) { this.carry = null; this.mob = 0; this.say('drop'); for (const q of this.crows) { q.mode = 'flee'; q.t = 5; } } }
+        const rel = Math.hypot(f.v.x - c.vx, f.v.y - c.vy, f.v.z - c.vz); if (f.V > 19 && rel > 9) { c.mode = 'flee'; c.t = 9; this.scared++; this.say('scare', { n: this.scared, at: c }); } else if (c.mode === 'chase' && c.t <= 0 && this.t > this.sore) { c.t = 4; this.sore = this.t + 3.2; f.roll += (c.i % 2 ? 1 : -1) * 1.6; f.strength = Math.max(0, f.strength - 22); this.pecks++; this.say('peck', { n: this.pecks }); if (this.pecks >= 6 && this.carry) { this.carry = null; this.mob = 0; this.say('drop'); for (const q of this.crows) { q.mode = 'flee'; q.t = 5; } } }
       }
     }
     if (this.mob > 0 && !close && this.mob < 24) { this.mob = 0; this.say('shaken'); for (const c of this.crows) if (c.mode === 'chase') { c.mode = 'flee'; c.t = 3; } }

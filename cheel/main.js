@@ -18,7 +18,7 @@ const $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v 
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('cheel.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('cheel.' + k, JSON.stringify(v)); } catch { /* private window: play on without saving */ } } };
 const url = new URLSearchParams(location.search), coarse = matchMedia('(pointer:coarse)').matches, small = Math.min(innerWidth, innerHeight) < 560;
 const Q = { high: { name: 'high', shadow: 2048, haze: .88, clouds: .62, outer: 2600, outerKeep: .3, range: 5200, tree: 1700, near: 260, dpr: 1.5, motes: 420, cars: 900, flock: 60 }, low: { name: 'low', shadow: 1024, haze: 1.2, clouds: .4, outer: 1000, outerKeep: .1, range: 2700, tree: 600, near: 80, dpr: 1.25, motes: 150, cars: 220, flock: 26 } }[(q => q === 'low' || q === 'high' ? q : coarse || small ? 'low' : 'high')(url.get('q') || store.get('q', ''))];
-const STEP = 1 / 120, HOUR = 95; // seconds of play in one hour of the city's day
+const STEP = 1 / 120, HOUR = 125; // seconds of play in one hour of the city's day
 const STARTS = [['Cyber City', 1755, -3500, 190, 60], ['Golf Course Road', 3330, 700, 170, 195], ['The Aravallis', 4650, -350, 150, 100], ['Old Gurgaon', -3300, -500, 160, 300], ['Sohna Road', -2500, 3500, 170, 30]];
 
 async function boot() {
@@ -28,7 +28,7 @@ async function boot() {
   try { const L = await import('../lib/landmarks.js'); L.addLandmarks(city, scene); } catch (e) { console.info('playing without landmarks', e.message); }
   scene.add(city.build({ range: Q.range, treeRange: Q.tree, nearTrees: Q.near }));
   const air = new Air(city), solids = new Solids(city), sky = new Sky(scene, city, air, Q), f = new Flight(air, solids), input = new Input(), bird = new Kite(); scene.add(bird.group);
-  const home = air.add(1905, -3560, 4.4, 5); home.steady = true;
+  const home = air.home();
   const rig = new Rig(cam, solids, city), life = new Life(scene, city, air, Q); life.first = home; const story = new Story(city, air, solids, f, store.get('save', {})), sound = new Sound();
   const S = { f, city, air, solids, sky, input, bird, rig, life, story, sound, scene, cam, R, Q, home, t: 0, paused: false, playing: false, hour: 15.6, hold: store.get('hour', 'run') }; const stage = S.stage = new Stage(scene, S, Q), hud = S.hud = new Hud(S, coarse);
   if (S.hold !== 'run') S.hour = +S.hold; input.invert = store.get('invert', false); sound.muted = store.get('mute', false); if (coarse) { document.body.classList.add('touch'); input.device = 'touch'; }
@@ -75,7 +75,7 @@ async function boot() {
   let last = performance.now(), acc = 0, skyT = 0, slow = 0, frames = 0;
   const frame = now => {
     const raw = now - last, dt = Math.min(.1, raw / 1000); last = now; const w = S.paused ? 0 : dt;
-    if (!S.paused && !S.manual) { acc += dt; while (acc >= STEP) { tick(STEP); acc -= STEP; } if (S.playing && S.taught < 4) teach(dt); if (S.playing && S.hold === 'run') S.hour = (S.hour + dt / HOUR * (S.hour > 20 || S.hour < 5.5 ? 2.5 : 1)) % 24; }
+    if (!S.paused && !S.manual) { acc += dt; while (acc >= STEP) { tick(STEP); acc -= STEP; } if (S.playing && S.taught < 4) teach(dt); if (S.playing && S.hold === 'run') S.hour = (S.hour + dt / HOUR * (S.hour > 20 || S.hour < 5.5 ? 2.5 : story.fed >= 3 && !story.fledged ? 2 : 1)) % 24; }
     if ((skyT -= dt) < 0) { skyT = .5; sky.set(S.hour); air.setHour(S.hour); sky.env(R); Kite.light.uRim.value = sky.haze(); Kite.light.uAmb.value.x = .10 + .30 * sky.night; Kite.light.uAmb.value.y = .35 + .5 * sky.night; story.night = S.hour > 19.2 || S.hour < 5.8; } tell();
     pose(acc / STEP); bird.update(w, f, { stick: input.x, reach: Math.max(story.reach, story.carry ? .55 : 0), carry: story.carry ? 1 : 0 }); if (!S.playing) { S.spin = (S.spin || 0) + dt * .05; rig.orbit = { yaw: Math.PI - f.heading + 1.05 + Math.sin(S.spin) * .35, pitch: .10, dist: cam.aspect > 1 ? 3.6 : 4.8, fov: 48, soft: true }; }
     if (f.perched === 'nest' && !S.photo && S.playing) rig.nest(story.nest); rig.update(dt, f, bird.group, input); const h = Math.max(0, f.p.y - city.ground(f.p.x, f.p.z)); life.update(w, f, cam, sky, canvas.height); stage.update(w, cam); city.update(cam, 4); sky.update(cam, bird.group.position, h, S.t); cam.updateMatrixWorld(); if (S.playing) hud.update(dt, h, cam, S.hour); sound.update(dt, f, h, sky, life.nearest?.d); R.render(scene, cam);

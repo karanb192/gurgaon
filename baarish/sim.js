@@ -76,9 +76,10 @@ const VIEW = HEAD + `uniform sampler2D uS,uQ,uBed,uBase;uniform float uPeak;out 
 void main(){
   ivec2 c=ivec2(gl_FragCoord.xy);vec4 b=texelFetch(uBed,c,0),q=texelFetch(uQ,c,0);vec4 st=texelFetch(uS,c,0);float h=mix(st.x,st.w,uPeak),base=texelFetch(uBase,c,0).x,off=base-b.x;
   vec2 v=.5*vec2(q.x+(c.x>0?texelFetch(uQ,c-ivec2(1,0),0).x:0.),q.y+(c.y>0?texelFetch(uQ,c-ivec2(0,1),0).y:0.))/(b.y*max(h,.05));
+  bool tr=b.w>-900.;float w=0.,e=0.,tw=0.,te=0.;                          // dry: borrow the level next door if it sits below this floor
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ivec2 k=clamp(c+ivec2(i,j),ivec2(0),ivec2(N-1));vec4 sk=texelFetch(uS,k,0);float g=mix(sk.x,sk.w,uPeak);if(g>.02){float l=g+texelFetch(uBase,k,0).x;if(l<base+.06){e+=l*g;w+=g;}if(!tr&&l<base-.3&&texelFetch(uBed,k,0).w>-900.){te+=l*g;tw+=g;}}}
+  if(tw>0.&&h<.6){o=vec4(max(te/tw-base,-30.),v,h);return;}               // beside an underpass the sheet hangs at the level inside it, not halfway up the wall
   if(h>.02){o=vec4(h,v,h);return;}
-  float w=0.,e=0.;                                                     // dry: borrow the level next door if it sits below this floor
-  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){ivec2 k=clamp(c+ivec2(i,j),ivec2(0),ivec2(N-1));vec4 sk=texelFetch(uS,k,0);float g=mix(sk.x,sk.w,uPeak);if(g>.02){float l=g+texelFetch(uBase,k,0).x;if(l<base+.06){e+=l*g;w+=g;}}}
   o=vec4(w>0.?max(e/w-base,-30.):-.25,v,h);
 }`;
 

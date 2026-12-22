@@ -47,7 +47,7 @@ export class Vehicle {
     let Fz = 0, Tp = 0, Tr = 0, FF = 0, FR = 0, Ty = 0, grounded = 0, soft = 0, slipMax = 0; const L = S.wheelbase, H = this.wheels;
     for (const w of H) {
       const px = this.x + rx * w.lx + fx * w.lf, pz = this.z + rz * w.lx + fz * w.lf, hb = this.y + w.lf * this.pitch - w.lx * this.roll;
-      const p = this.world.floor(px, pz, Math.max(hb, w.y - .3), w.probe); if (p) w.y = p.y; else w.y = Math.min(w.y, hb + .1);
+      const p = this.world.floor(px, pz, Math.max(hb, w.y - .3), w.probe); if (p) { const lim = .16 * v * dt + .0004; w.y = w.ground && p.kind === 'bridge' && p.y - w.y > lim && p.y - w.y < .9 ? w.y + lim : p.y; } else w.y = Math.min(w.y, hb + .1); // decks meet with small steps: roll up them
       const comp = STATIC + w.y - hb, cr = clamp((comp - w.comp) / dt, -5, 5); w.comp = comp; w.ground = comp > -.02; w.soft = w.probe.soft; w.load = 0; w.slip = 0; if (!w.ground) { w.spin += (drive / 900) * dt * 6; w.spin *= 1 - dt; continue; }
       let N = S.k * Math.max(0, comp) + (cr > 0 ? S.cBump : S.cRebound) * cr; if (comp > S.travel) N += (comp - S.travel) * 150000 + Math.max(0, cr) * 5000; N = clamp(N, 0, 42000); w.load = N;
       Fz += N; Tp += N * w.lf; Tr -= N * w.lx; if (N < 1) continue; grounded++; if (w.soft) soft++;
@@ -92,9 +92,9 @@ export class Vehicle {
     const over = this.y - c.ground(this.x, this.z), from = this.on === 'under' && over < -.9 ? 'under' : this.on === 'bridge' && over > .95 && this.y - s.y < .8 ? 'bridge' : '';
     let jam = false;
     // the middle of the car never crosses a parapet unless it is flying over it
-    if (over > .95 && s.kind === 'bridge' && Math.abs(this.y - s.y) < .8) this._deck = { x: this.x, z: this.z, y: s.y };
+    if (over > .95 && s.kind === 'bridge' && this.y - s.y < 2.2) this._deck = { x: this.x, z: this.z, y: s.y };
     else if (this._deck && s.y < this.y - 1.05 && this.y < this._deck.y + 1.3 && Math.hypot(this._deck.x - this.x, this._deck.z - this.z) < 5) { const D = this._deck, dx = D.x - this.x, dz = D.z - this.z, d = Math.hypot(dx, dz) || 1; this.x = D.x; this.z = D.z; this._bounce(0, dx / d, dz / d, .15, 'concrete'); }
-    else if (this._deck && !(this.y > s.y + 1.05)) this._deck = null;
+    else if (this._deck && s.kind !== 'bridge' && this.y < s.y + 1.05) this._deck = null;
     // buildings, trees, poles, pillars
     for (const lf of [1.12, 0, -1.12]) {
       const px = this.x + f.x * lf, pz = this.z + f.z * lf, h = c.collide(px, pz, S.halfW, this.y + .4);

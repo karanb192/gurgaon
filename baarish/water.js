@@ -19,7 +19,7 @@ vec2 rings(vec2 p,float t){vec2 g=vec2(0);for(int k=0;k<2;k++){vec2 q=p*(k==0?1.
 void main(){
   vec2 uv=vW.xz/${2 * HALF}.+.5;vec4 s=texture2D(uView,uv);float L=length(vV),px=fwidth(vW.x)+fwidth(vW.z);vec3 V=vV/L;
   float ragged=(wn(vW.xz*.16)-.5)*.10+(wn(vW.xz*.9)-.5)*.05*(1.-smoothstep(.5,3.,px));
-  float h=s.w+ragged*smoothstep(0.,.12,s.w),lo=mix(.05,.085,smoothstep(2.,14.,px)),a=smoothstep(lo,lo*3.2,h);if(a<.01)discard;
+  float h=s.w+ragged*smoothstep(0.,.12,s.w),lo=mix(.07,.10,smoothstep(1.,10.,px)),a=smoothstep(lo,lo*3.,h);if(a<.01)discard;
   vec2 v=s.yz;float sp=length(v);v*=min(1.,2.6/max(sp,.01));
   // two copies of the ripple field ride the current and cross-fade, so flow is visible without stretching
   float t=uT*.55,f0=fract(t),f1=fract(t+.5),m=abs(f0*2.-1.),lod=1.-smoothstep(.15,1.6,px),mid=1.-smoothstep(1.5,9.,px);

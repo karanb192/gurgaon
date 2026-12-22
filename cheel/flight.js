@@ -30,7 +30,7 @@ export class Flight {
     this.turned = 0; const out = Math.max(Math.abs(p.x), Math.abs(p.z)); // the map ends in haze; instinct brings the bird round
     if (out > TURN) { const want = Math.atan2(-p.x, p.z), d = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)), k = clamp((out - TURN) / 160, 0, 1); if (Math.abs(d) > .5) { sx = lerp(sx, clamp(d * 1.5, -1, 1), k); this.turned = k; } }
     const T = this.tuck += clamp((input.dive ? 1 : 0) - this.tuck, -3.2 * dt, 4.5 * dt), area = 1 - .52 * T, top = 45 + 23 * clamp((V - 13) / 11, 0, 1) - 12 * T; // a slow bird circles, a fast one can carve
-    const seek = this.stun <= 0 && a.t && Math.abs(sx) > .2 && T < .3 ? this._centre(a.t) * (1 - clamp((V - 16) / 8, 0, 1)) : 0; // feel the lift under one wing and lean to it
+    const seek = this.stun <= 0 && a.t && Math.abs(sx) > .2 && T < .3 ? this._centre(a.t, Math.sign(sx)) * (1 - clamp((V - 16) / 8, 0, 1)) : 0; // opens the turn towards the core and tightens it away, as a bird does by feel
     const want = seek + Math.sign(sx) * Math.pow(Math.abs(sx), 1.25) * top * D2R, wr = 6.2 * clamp(V / 11, .5, 1.25);
     this.roll += ((want - this.bank) * wr * wr - 2 * wr * this.roll) * dt; this.roll = clamp(this.roll, -3.4, 3.4); this.bank += this.roll * dt;
 
@@ -71,7 +71,7 @@ export class Flight {
     this.V = V; this.gamma = gam; if (Math.hypot(ax, az) > .4) this.heading = Math.atan2(ax, -az);
   }
   _unwedge() { const p = this.p, o = this.solids.free(p); this.lifted = (this.lifted || 0) + Math.max(0, G * (o.y - p.y)); Object.assign(p, o); this.v.x = this.v.z = 0; this.v.y = Math.min(this.v.y, 1); this.still = this.jam = this.climbT = 0; this.events.push({ type: 'freed' }); }
-  _centre(t) { const A = this.air.axis(t, this.p.y - t.y, this._c ||= {}), dx = A.x - this.p.x, dz = A.z - this.p.z, d = Math.hypot(dx, dz); if (d < 12) return 0; const side = (dx * Math.cos(this.heading) + dz * Math.sin(this.heading)) / d; return clamp(side, -1, 1) * clamp((d - 12) / 26, 0, 1) * .36; }
+  _centre(t, way) { const A = this.air.axis(t, this.p.y - t.y, this._c ||= {}), dx = A.x - this.p.x, dz = A.z - this.p.z, d = Math.hypot(dx, dz); if (d < 9) return 0; const ahead = (dx * Math.sin(this.heading) - dz * Math.cos(this.heading)) / d; return -way * ahead * clamp((d - 9) / 26, 0, 1) * .42; }
   _land(x, y, z, py, dt, input) {
     const { p, v } = this, hits = this._h ||= []; hits.length = 0; const k0 = .5 * (v.x * v.x + v.y * v.y + v.z * v.z) + G * y, wasY = y;
     const floor = this.solids.move(p, x, y, z, hits);

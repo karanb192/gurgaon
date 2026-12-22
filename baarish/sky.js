@@ -27,7 +27,7 @@ float rainOD(vec3 v){
   return s*L*uAir.w*8.5e-6;}
 vec3 airCol(vec3 d){float u=max(d.y,0.);vec3 c=mix(uZen,uHaze,exp(-u*5.));vec2 g=normalize(d.xz+1e-5);return c+uGlow*pow(max(dot(g,vec2(-.94,-.34)),0.),3.)*exp(-u*9.);}
 vec3 throughAir(vec3 c,vec3 v){float L=length(v),h=max(cameraPosition.y-uAir.z,0.)*uAir.y,k=v.y*uAir.y;float m=abs(k)<.002?exp(-h):exp(-h)*(1.-exp(-k))/k;
-  vec3 d=v/L;vec2 e=abs(cameraPosition.xz+v.xz);c=mix(c,airCol(vec3(d.x,0.,d.z)),smoothstep(5100.,6050.,max(e.x,e.y)+aV(e*.002)*260.-130.));c=mix(airCol(vec3(d.x,max(d.y,.0),d.z)),c,exp(-uAir.x*L*min(m,40.)));
+  vec3 d=v/L;vec2 e=abs(cameraPosition.xz+v.xz);c=mix(c,airCol(vec3(d.x,0.,d.z)),smoothstep(5300.,6050.,max(e.x,e.y)+aV(e*.002)*260.-130.)*smoothstep(150.,1500.,L));c=mix(airCol(vec3(d.x,max(d.y,.0),d.z)),c,exp(-uAir.x*L*min(m,40.)));
   float od=rainOD(v);vec2 w=cameraPosition.xz+v.xz;od*=.72+.56*aV(w*.0021+vec2(uT*.05,-uT*.03));vec3 veil=uVeil*(1.+uBolt*.9);return mix(veil,c,exp(-od));}
 `;
 Object.assign(THREE.ShaderChunk, {
@@ -72,7 +72,7 @@ export class Sky {
     // before the rain the air is the usual dust; the first shower washes it out
     const dust = (1 - gloom) * day; haze.lerp(new THREE.Color().setStyle('#b9ab8c', THREE.LinearSRGBColorSpace), dust * .55); zen.lerp(new THREE.Color().setStyle('#7f8d94', THREE.LinearSRGBColorSpace), dust * .6); haze.multiplyScalar(1 - .12 * gloom * day);
     const put = (u, c) => { u.value.x = c.r; u.value.y = c.g; u.value.z = c.b; }; put(AIR.uZen, zen); put(AIR.uHaze, haze); put(AIR.uGlow, glow); put(AIR.uVeil, haze.clone().lerp(new THREE.Color(.62, .70, .74).multiplyScalar(.35 + .75 * day), .45));
-    this.sun.color.copy(m(4)).convertSRGBToLinear(); this.sun.intensity = m(5) * (1 + 1.3 * dust); this.hemi.color.copy(m(6)).convertSRGBToLinear(); this.hemi.groundColor.copy(m(7)).convertSRGBToLinear(); this.hemi.intensity = m(8) * (1 + .1 * dust);
+    this.sun.color.copy(m(4)).convertSRGBToLinear(); this.sun.intensity = m(5) * (1 + 1.3 * dust); this.hemi.color.copy(m(6)).convertSRGBToLinear(); this.hemi.groundColor.copy(m(7)).convertSRGBToLinear(); this.hemi.intensity = m(8) * (1.22 + .1 * dust);
     this.ambient = (this.hemi.intensity * .42 + this.sun.intensity * .2); this.haze = haze; this.zen = zen;
   }
   strike(x, z, power = 1) {

@@ -5,7 +5,7 @@ export const TOOLS = {
   pump: { name: 'Pump', cost: 6, points: 2, q: 5, reach: 900, hint: 'Lifts water out and puts it somewhere else. Somewhere else has opinions.', steps: ['Click where the water collects.', 'Now click where it should go.'] },
   nallah: { name: 'Nallah', cost: 1, points: 2, reach: 1800, hint: 'An open drain. Water only runs downhill, so draw it downhill. Digging against the slope costs extra.', steps: ['Click the high end.', 'Now click the low end.'] },
   johad: { name: 'Johad', cost: 8, points: 1, r: 110, deep: 7, hint: 'A pond, like the ones that used to be here. Needs open land.', steps: ['Click open land the water already passes through.'] },
-  hump: { name: 'Speed breaker', cost: 3, points: 1, r: 60, lip: .8, hint: 'Raises the mouth of an underpass by 80 cm. The one thing this city has always known how to build.', steps: ['Click an underpass.'] },
+  hump: { name: 'Speed breaker', cost: 4, points: 1, r: 60, lip: .35, hint: 'Raises the mouth of an underpass by 35 cm. The one thing this city has always known how to build.', steps: ['Click an underpass.'] },
   bund: { name: 'Bund', cost: 1.2, points: 2, reach: 600, high: 5, hint: 'An earth wall. Put it across a stream, not along it.', steps: ['Click one end.', 'Now click the other end.'] },
   soak: { name: 'Soak park', cost: 3, points: 1, r: 250, hint: 'Dig up the tiles and let soil drink. Good early in a storm, full later.', steps: ['Click anywhere that is not solid buildings.'] },
 };

@@ -19,12 +19,14 @@ export class Shape {
   _put(g, x, y, z, r) { if (r) { if (r[0]) g.rotateX(r[0]); if (r[2]) g.rotateZ(r[2]); if (r[1]) g.rotateY(r[1]); } g.translate(x, y, z); return g; }
   /** Box centred on x,y,z. */
   box(x, y, z, w, h, d, color, fx, r) { return this.add(this._put(new THREE.BoxGeometry(w, h, d), x, y, z, r), color, fx); }
+  /** Set while building the far-away versions: same shapes, far fewer triangles. */
+  static low = false;
   /** Box with softened edges. */
-  soft(x, y, z, w, h, d, b, color, fx, r) { return this.add(this._put(new THREE.RoundedBoxGeometry(w, h, d, 2, b), x, y, z, r), color, fx, 60); }
-  cyl(x, y, z, r0, r1, h, color, fx, r, n = 12) { return this.add(this._put(new THREE.CylinderGeometry(r0, r1, h, n), x, y, z, r), color, fx); }
-  ball(x, y, z, rx, ry, rz, color, fx, r, n = 1) { const g = new THREE.IcosahedronGeometry(1, n); g.scale(rx, ry, rz); return this.add(this._put(g, x, y, z, r), color, fx, 80); }
+  soft(x, y, z, w, h, d, b, color, fx, r) { if (Shape.low) return this.box(x, y, z, w, h, d, color, fx, r); return this.add(this._put(new THREE.RoundedBoxGeometry(w, h, d, 2, b), x, y, z, r), color, fx, 60); }
+  cyl(x, y, z, r0, r1, h, color, fx, r, n = 12) { if (Shape.low) n = Math.min(n, 7); return this.add(this._put(new THREE.CylinderGeometry(r0, r1, h, n), x, y, z, r), color, fx); }
+  ball(x, y, z, rx, ry, rz, color, fx, r, n = 1) { if (Shape.low) n = 0; const g = new THREE.IcosahedronGeometry(1, n); g.scale(rx, ry, rz); return this.add(this._put(g, x, y, z, r), color, fx, 80); }
   /** Round bar between two points. */
-  bar(a, b, t, color, fx, n = 6) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(t, t, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); const m = A.add(B).multiplyScalar(.5); g.translate(m.x, m.y, m.z); return this.add(g, color, fx); }
+  bar(a, b, t, color, fx, n = 6) { if (Shape.low) n = 3; const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(t, t, d.length(), n); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); const m = A.add(B).multiplyScalar(.5); g.translate(m.x, m.y, m.z); return this.add(g, color, fx); }
   tube(pts, t, color, fx, n = 7) { const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', .12); return this.add(new THREE.TubeGeometry(c, (pts.length - 1) * 5, t, n), color, fx); }
   ring(x, y, z, r, t, color, fx, rot, n = 18) { return this.add(this._put(new THREE.TorusGeometry(r, t, 6, n), x, y, z, rot), color, fx, 80); }
   /** Side profile [[z,y],...] pushed out to width w about x. */
@@ -41,7 +43,7 @@ export class Shape {
   }
   /** Four corners, seen anticlockwise from the front. */
   quad(a, b, c, d, color, fx) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); this.add(g, color, fx); return fx === GLASS ? this.add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...a, ...c, ...b, ...a, ...d, ...c], 3)), color, fx) : this; }
-  wheel(x, z, r, w, rim = RIM, n = 14) { const o = Math.sign(x) || 1; this.cyl(x, r, z, r, r, w, TYRE, PLAIN, [0, 0, Math.PI / 2], n); this.cyl(x + o * w * .42, r, z, r * .62, r * .62, w * .25, rim, PLAIN, [0, 0, Math.PI / 2], 10); return this.cyl(x + o * w * .5, r, z, r * .2, r * .2, w * .2, '#3a3c3e', PLAIN, [0, 0, Math.PI / 2], 6); }
+  wheel(x, z, r, w, rim = RIM, n = 14) { if (Shape.low) return this.cyl(x, r, z, r, r, w, TYRE, PLAIN, [0, 0, Math.PI / 2], 8).cyl(x + (Math.sign(x) || 1) * w * .42, r, z, r * .6, r * .6, w * .25, rim, PLAIN, [0, 0, Math.PI / 2], 6); const o = Math.sign(x) || 1; this.cyl(x, r, z, r, r, w, TYRE, PLAIN, [0, 0, Math.PI / 2], n); this.cyl(x + o * w * .42, r, z, r * .62, r * .62, w * .25, rim, PLAIN, [0, 0, Math.PI / 2], 10); return this.cyl(x + o * w * .5, r, z, r * .2, r * .2, w * .2, '#3a3c3e', PLAIN, [0, 0, Math.PI / 2], 6); }
   merge(o, x = 0, y = 0, z = 0, ry = 0, s = 1) { const c = Math.cos(ry), q = Math.sin(ry); for (let i = 0; i < o.p.length; i += 3) { this.p.push((o.p[i] * c + o.p[i + 2] * q) * s + x, o.p[i + 1] * s + y, (-o.p[i] * q + o.p[i + 2] * c) * s + z); this.n.push(o.n[i] * c + o.n[i + 2] * q, o.n[i + 1], -o.n[i] * q + o.n[i + 2] * c); } for (const v of o.c) this.c.push(v); for (const v of o.f) this.f.push(v); return this; }
   geometry() { const g = new THREE.BufferGeometry(), F = (n, a, s) => g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); F('position', this.p, 3); F('normal', this.n, 3); F('color', this.c, 3); F('fx', this.f, 1); g.computeBoundingSphere(); return g; }
 }
@@ -200,7 +202,10 @@ function tractor() {
   const s = new Shape(); s.loft([{ z: -2.7, p: [[.24, .80], [.28, .9], [.26, 1.30], [.16, 1.36]] }, { z: -1.2, p: [[.28, .78], [.32, .9], [.32, 1.36], [.2, 1.44]] }], '#ffffff', PAINT, 40); s.box(0, .72, -1.4, .42, .3, 2.4, '#2a2b2d'); s.box(0, 1.05, -2.72, .36, .42, .03, '#121314'); for (const x of [-1, 1]) { s.wheel(x * .62, -2.2, .36, .2, '#e4b51d'); s.wheel(x * .74, -.72, .68, .34, '#e4b51d', 18); s.side([[-1.4, 1.1], [-1.1, 1.44], [-.4, 1.44], [-.1, 1.0], [-.2, 1.0], [-.45, 1.36], [-1.08, 1.36], [-1.3, 1.08]], .3, '#ffffff', PAINT, x * .72); s.cyl(x * .20, 1.16, -2.74, .07, .07, .04, LAMP, HEAD, [Math.PI / 2, 0, 0], 10); s.wheel(x * .86, 2.3, .42, .22, '#c2271f'); s.box(x * .95, 1.28, 2.0, .05, .7, 3.4, '#1f5fa0'); s.box(x * .8, .95, 3.72, .14, .12, .04, RED, TAIL); }
   s.bar([-.18, 1.40, -2.0], [-.18, 2.1, -2.0], .035, '#1b1c1e'); s.soft(0, 1.2, -.62, .48, .12, .4, .04, '#141414'); s.merge(person({ sit: true, top: '#e3ddcd', topFx: PLAIN, legs: '#e3ddcd', turban: '#c23a2b', arms: 'wheel' }), 0, 1.24, -.62); s.ring(0, 1.55, -1.06, .19, .018, DARK, PLAIN, [-.9, 0, 0]); s.box(0, .92, 2.0, 1.86, .1, 3.4, '#6a3a1e'); s.box(0, 1.28, .32, 1.9, .7, .05, '#1f5fa0'); s.box(0, 1.28, 3.7, 1.9, .7, .05, '#1f5fa0'); s.bar([0, .7, -.3], [0, .8, .4], .05, DARK); s.loft([{ z: .34, p: [[.9, 1.4], [.6, 1.7], [.2, 1.8]] }, { z: 2.0, p: [[.92, 1.5], [.7, 2.1], [.2, 2.3]] }, { z: 3.66, p: [[.9, 1.4], [.6, 1.66], [.2, 1.76]] }], '#b9a15e', PLAIN, 50); return { shape: s, len: 6.6, wid: 1.95, h: 2.3, mass: 4200 };
 }
-export function trafficModels() {
+export function trafficModels(low = false) {
+  Shape.low = low; try { return all(); } finally { Shape.low = false; }
+}
+function all() {
   return { hatch: hatch(), sedan: sedan(), suv: suv(), auto: auto(), erick: erick(), bus: bus(), truck: truck(), tempo: tempo(), scooter: bike({ scooter: true, pillion: true, helmet: '#b9bcc0' }), bike: bike({}), rider: bike({ box: '#d8552a', top: '#d8552a', helmet: '#d8552a' }), milk: bike({ milk: true, top: '#d9d2bd', helmet: '#5a3c22' }), tractor: tractor() };
 }
 
