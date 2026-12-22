@@ -29,7 +29,7 @@ export class Flight {
     let sx = input.x, sy = input.y; if (this.stun > 0) { sx = clamp(sx + Math.sin(this.t * 21) * .5, -1, 1); sy *= .4; }
     this.turned = 0; const out = Math.max(Math.abs(p.x), Math.abs(p.z)); // the map ends in haze; instinct brings the bird round
     if (out > TURN) { const want = Math.atan2(-p.x, p.z), d = Math.atan2(Math.sin(want - this.heading), Math.cos(want - this.heading)), k = clamp((out - TURN) / 160, 0, 1); if (Math.abs(d) > .5) { sx = lerp(sx, clamp(d * 1.5, -1, 1), k); this.turned = k; } }
-    const T = this.tuck += clamp((input.dive ? 1 : 0) - this.tuck, -3.2 * dt, 4.5 * dt), area = 1 - .52 * T, top = 66 - 14 * T;
+    const T = this.tuck += clamp((input.dive ? 1 : 0) - this.tuck, -3.2 * dt, 4.5 * dt), area = 1 - .52 * T, top = 45 + 23 * clamp((V - 13) / 11, 0, 1) - 12 * T; // a slow bird circles, a fast one can carve
     const want = Math.sign(sx) * Math.pow(Math.abs(sx), 1.25) * top * D2R, wr = 6.2 * clamp(V / 11, .5, 1.25);
     this.roll += ((want - this.bank) * wr * wr - 2 * wr * this.roll) * dt; this.roll = clamp(this.roll, -3.4, 3.4); this.bank += this.roll * dt;
     if (this.stun <= 0 && a.t && Math.abs(sx) > .2) this.bank += this._centre(a.t) * dt; // feel the lift under one wing and lean to it
