@@ -36,7 +36,7 @@ export class Air {
     for (let k = 0; k < N * N; k++) { const x = (k % N + .5) * CELL - this.half, z = ((k / N | 0) + .5) * CELL - this.half; if (this.heat[k] > .42 && Math.abs(x) < this.half - 350 && Math.abs(z) < this.half - 350) list.push([this.heat[k] + hash(k) * .22, x, z, k]); }
     list.sort((a, b) => b[0] - a[0]);
     for (const [q, x, z, k] of list) {
-      const gap = 780 - 300 * clamp(q, 0, 1.2);
+      const gap = 980 - 380 * clamp(q, 0, 1.2);
       if (this.thermals.some(t => Math.hypot(t.x - x, t.z - z) < gap)) continue;
       this.add(x + (hash(k + 3) - .5) * 70, z + (hash(k + 5) - .5) * 70, 2.7 + 1.9 * clamp((q - .4) / .9, 0, 1), k);
     }

@@ -107,9 +107,9 @@ if '--stat' in sys.argv:
     Image.fromarray(im).save('/private/tmp/claude-501/s/258183380137/scratchpad/acc.png'); sys.exit()
 
 land = np.asarray(Image.open(f'{city}/land.png'))[::2, ::2]; lake = (land == 6) & ~trench; bed[lake] -= 1.
-bed = np.where(trench, G + cut, bed)
+bed = np.where(trench, G + cut - .4, bed)
 d = np.clip(np.round((bed - G) * 100 + 1000), 0, 65535).astype(int)
-flags = site | ((cut < -.6) * 16) | ((trench | isdrain) * 32)
+flags = site | ((cut < -.6) * 16) | ((trench | isdrain) * 32) | (trench * 64)
 big = np.clip((np.log10(acc.reshape(N, N)) - 1.2) / 3.2 * 15, 0, 15).astype(int)
 Image.fromarray(np.dstack([d >> 8, d & 255, np.round(phi * 255)]).astype('u1')).save(f'{here}/grid.png', optimize=True)
 Image.fromarray(np.dstack([main * 255, flags, lab.reshape(N, N) * 16 + big]).astype('u1')).save(f'{here}/works.png', optimize=True)

@@ -21,11 +21,11 @@ export function design(sim, type, pts, existing = []) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 30) return no('Too short.'); if (L > T.reach) return no(`Too long. The limit is ${T.reach} m.`);
     if (type === 'pump') { if (existing.filter(w => w.type === 'pump').length > 11) return no('No more pumps.'); return { ok: true, cost: T.cost, work: { type, a, b, q: T.q } }; }
     if (type === 'nallah') {
-      let inv = 1e9, dig = 0, n = 0, top = 0;
-      line(a, b, k => { const g = G[k]; if (sim.trench[k]) { inv = Math.min(inv, sim.bed0[k * 4]); cells.push({ k, y: sim.bed0[k * 4], cut: 0 }); return; } inv = Math.min(inv, g - 2); dig += g - inv; top = Math.max(top, g - inv); n++; cells.push({ k, y: inv, g }); });
+      let inv = 1e9, dig = 0, n = 0, top = 0, under = false; // starting in an underpass makes it a deep covered drain
+      line(a, b, k => { const g = G[k]; if (sim.trench[k]) { inv = Math.min(inv, sim.bed0[k * 4]); under = true; cells.push({ k, y: sim.bed0[k * 4], g }); return; } inv = Math.min(inv, g - 2); dig += g - inv; top = Math.max(top, g - inv); n++; cells.push({ k, y: inv, g }); });
       const deep = dig / Math.max(1, n), cost = Math.max(1, Math.round(L / 100 * T.cost * (1 + Math.max(0, deep - 2.6) * .9) * 2) / 2);
       if (top > 9) return no('That would be a tunnel. Try a route that goes downhill.', cost);
-      return { ok: true, cost, top, work: { type, a, b, cells } };
+      return { ok: true, cost, top, work: { type, a, b, cells, under } };
     }
     let lo = 1e9, bad = 0; line(a, b, k => { lo = Math.min(lo, G[k]); if (sim.trench[k]) bad++; });
     if (bad) return no('A wall inside an underpass is just a closed underpass.');

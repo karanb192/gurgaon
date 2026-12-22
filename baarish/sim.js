@@ -9,7 +9,7 @@ export const cellOf = v => Math.min(N - 1, Math.max(0, Math.floor((v + HALF) / D
 export const cellMid = i => (i + .5) * DX - HALF;
 
 // land kind -> [first rain soak mm/h, long-run soak mm/h, how much it holds mm, roughness]
-const SOIL = { 0: [30, 5, 40, .045], 1: [10, 1.5, 14, .035], 2: [4, .8, 6, .025], 3: [50, 11, 65, .05], 4: [20, 4, 24, .08], 5: [50, 11, 65, .04], 6: [2, .5, 10, .03], 7: [40, 8, 40, .035], 8: [4, .8, 6, .025], 9: [22, 3, 20, .045], 11: [32, 7, 50, .045] };
+const SOIL = { 0: [18, 3, 18, .045], 1: [6, 1, 8, .035], 2: [3, .5, 4, .025], 3: [36, 8, 40, .05], 4: [12, 2.5, 14, .07], 5: [36, 8, 40, .04], 6: [2, .5, 10, .03], 7: [28, 6, 25, .035], 8: [3, .5, 4, .025], 9: [14, 2, 12, .045], 11: [22, 5, 30, .045] };
 
 const VERT = `precision highp float;in vec3 position;void main(){gl_Position=vec4(position.xy,0.,1.);}`;
 const HEAD = `precision highp float;precision highp int;precision highp sampler2D;
@@ -99,7 +99,7 @@ export class FloodSim {
     for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) {
       const x = cellMid(i), z = cellMid(j), g = city.ground(x, z), a = k * 4, f = works[a + 1], main = works[a] / 255, s = SOIL[city.landAt(x, z)] || SOIL[0];
       this.ground[k] = g; bed[a] = g + ((grid[a] << 8 | grid[a + 1]) - 1000) / 100; const open = bed[a + 1] = grid[a + 2] / 255; bed[a + 2] = s[3] * (1 - main) + .018 * main;
-      const real = f & 32; this.trench[k] = f & 16 ? 1 : 0; bed[a + 3] = f & 16 ? g + .35 : -1000; base[k] = real ? bed[a] + .15 : g + .12;
+      const real = f & 32; this.trench[k] = f & 16 ? 1 : 0; bed[a + 3] = f & 16 ? g - .2 : -1000; base[k] = f & 64 ? bed[a] + .55 : real ? bed[a] + .1 : g + .12;
       const pave = main > .3 || real ? .03 : .15 + .85 * Math.min(1, Math.max(0, (open - .45) / .5)); // crowded blocks are mostly concrete
       soil[a] = s[0] * pave * MM; soil[a + 1] = s[1] * pave * MM; soil[a + 2] = s[2] / 1000; soil[a + 3] = (main > .2 ? 5 : open < .9 ? 2.5 : 0) * MM; if (real) soil[a + 3] = (f & 16 ? 60 : 0) * MM; // every underpass has a small sump, on paper
       flag[a + 1] = main * 255; this.label[k] = works[a + 2] >> 4; this.stream[k] = works[a + 2] & 15;
@@ -165,7 +165,7 @@ export class FloodSim {
     for (const w of list) {
       if (w.type === 'pump') { const a = cellOf(w.a[1]) * N + cellOf(w.a[0]), b = cellOf(w.b[1]) * N + cellOf(w.b[0]); if (a === b || p > 15 || this.flag[a * 4] || this.flag[b * 4]) continue; this.flag[a * 4] = p + 1; this.flag[b * 4] = p + 129; this.pu.uPump.value[p].set(a % N, a / N | 0, 0, 0); this.pu.uPumpQ.value[p++] = w.q; }
       else for (const c of w.cells) { const a = c.k * 4;
-        if (w.type === 'nallah') { if (c.y < this.bed[a]) this.bed[a] = c.y; this.bed[a + 1] = Math.max(.6, this.bed[a + 1]); this.bed[a + 2] = .015; this.base[c.k] = this.bed[a] + .1; this.soil[a + 3] = 0; }
+        if (w.type === 'nallah') { if (w.under) this.bed[a + 3] = c.g - .2; if (c.y < this.bed[a]) this.bed[a] = c.y; this.bed[a + 1] = Math.max(.6, this.bed[a + 1]); this.bed[a + 2] = .015; this.base[c.k] = this.bed[a] + .1; this.soil[a + 3] = 0; }
         if (w.type === 'johad') { if (c.y < this.bed[a]) this.bed[a] = c.y; this.base[c.k] = this.bed[a] + .05; this.bed[a + 1] = 1; this.soil[a] = 40 * MM; this.soil[a + 1] = 20 * MM; this.soil[a + 2] = .5; }
         if (w.type === 'bund') { this.bed[a] = Math.max(this.bed[a], c.y); this.base[c.k] = this.bed[a] + .05; }
         if (w.type === 'soak') { this.soil[a] = 130 * MM; this.soil[a + 1] = 22 * MM; this.soil[a + 2] = .16; this.bed[a + 2] = .07; } }

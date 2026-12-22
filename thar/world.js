@@ -19,7 +19,7 @@ export function laneOffset(r, lane) {
 export class World {
   constructor(city) {
     this.city = city; this.cells = new Map(); this.near = { x: 1e9, z: 1e9, solids: [], bumps: [] }; this.removed = new Set();
-    this.roads = city.roads; this._index(); this.flattened = this._flattenCulverts(); this.welded = this._weld(); this.opened = this._openRoads(); this._seed();
+    this.roads = city.roads; this._deckH = {}; for (const r of city.roads) if (r.bridge) this._deckH[r.id] = r.off[0]; this._index(); this.flattened = this._flattenCulverts(); this.welded = this._weld(); this.opened = this._openRoads(); this._seed();
   }
 
   // ---- graph: which roads meet at a vertex
@@ -40,21 +40,22 @@ export class World {
     return out;
   }
 
-  // Small lanes that hop a drain are mapped as 6.5 m bridges with no approach. Put them back on the ground.
+  // The map marks every bridge over a drain as a 6.5 m flyover. Keep the ones that cross a road or run long, put the
+  // rest on the ground, then grow the approach ramps again from the real ones, the same height at every shared vertex.
   _flattenCulverts() {
-    const R = this.roads, small = r => r.rank >= 5 && r.rank <= 8, q = [], seen = new Set(); let n = 0;
-    for (const r of R) if (small(r)) for (let i = 1; i < r.n; i++) if (Math.abs(r.off[i] - r.off[i - 1]) > .14 * Math.hypot(r.pts[i * 2] - r.pts[i * 2 - 2], r.pts[i * 2 + 1] - r.pts[i * 2 - 1]) + .02) { q.push(r); break; }
-    const keepers = [];
-    while (q.length) {
-      const r = q.pop(); if (seen.has(r)) continue; seen.add(r); let hit = false;
-      for (let i = 0; i < r.n; i++) {
-        if (Math.abs(r.off[i]) < .01) continue; const l = this.node(r, i); let keep = 0;
-        if (l) for (const v of l) { const o = R[Math.floor(v / 65536)]; if (!small(o)) keep = o.off[v % 65536]; else if (!seen.has(o)) q.push(o); }
-        r.off[i] = keep; hit = true; if (Math.abs(keep) > .05) keepers.push([r, i]);
-      }
-      if (hit) { r.bridge = false; n++; }
+    const R = this.roads, decks = R.filter(r => r.bridge && r.off[0] > 3), group = new Map(), low = []; let n = 0;
+    for (const r of decks) {
+      if (group.has(r)) continue; const g = { len: 0, real: false, all: [] }, q = [r]; group.set(r, g);
+      while (q.length) { const a = q.pop(); g.all.push(a); g.len += a.length; for (const i of [0, a.n - 1]) for (const v of this.node(a, i) || []) { const o = R[Math.floor(v / 65536)]; if (o.bridge && o.off[0] > 3 && !group.has(o)) { group.set(o, g); q.push(o); } }
+        for (let i = 0; i < a.n && !g.real; i++) this.city._eachSeg(a.pts[i * 2], a.pts[i * 2 + 1], 0, (q2, k, t, d) => { if (q2 !== a && d < q2.width / 2 && q2.off[k] < a.off[i] - 3.5 && q2.off[k + 1] < a.off[i] - 3.5) g.real = true; }); }
+      if (g.len > 48) g.real = true; else if (g.len < 14) g.real = false; if (!g.real) n += g.all.length; low.push(g);
     }
-    this._relax(keepers); return n; // ramp back up to a big road's deck where one end really is raised
+    const STEP = .05, B = []; const set = (r, i, h) => { if (r.off[i] < 0 || r.off[i] >= h - .01) return; r.off[i] = h; (B[Math.ceil(h / STEP)] ||= []).push([r, i]); };
+    const put = (r, i, h) => { set(r, i, h); for (const v of this.node(r, i) || []) set(R[Math.floor(v / 65536)], v % 65536, h); };
+    for (const r of R) for (let i = 0; i < r.n; i++) if (r.off[i] > 0) r.off[i] = 0;
+    for (const g of low) for (const r of g.all) if (g.real) { const h = r.id in this._deckH ? this._deckH[r.id] : 6.5; for (let i = 0; i < r.n; i++) put(r, i, h); } else r.bridge = false;
+    for (let b = B.length - 1; b > 0; b--) for (let q = 0; q < (B[b]?.length || 0); q++) { const [r, i] = B[b][q], h = r.off[i]; if (Math.ceil(h / STEP) !== b) continue; for (const d of [1, -1]) if (i + d >= 0 && i + d < r.n) { const m = h - Math.abs(r.cum[i + d] - r.cum[i]) * .05; if (m > .05) put(r, i + d, m); } }
+    return n;
   }
   _setNode(r, i, h, queue) { const l = this.node(r, i); r.off[i] = h; if (l) for (const v of l) { const q = this.roads[Math.floor(v / 65536)], k = v % 65536; if (q === r && k === i) continue; q.off[k] = h; queue.push([q, k]); } queue.push([r, i]); }
   /** Spread height changes along the roads until every slope is one a car can climb. */

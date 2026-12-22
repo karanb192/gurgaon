@@ -10,10 +10,10 @@ export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imu
 
 // clouds: [x, z, radius m, peak mm/h, start min, end min, drift x m/min, drift z m/min]
 export const KINDS = {
-  office: { name: 'Six o\'clock shower', blurb: 'Short, furious, and timed for the drive home. It sits over the offices and the malls.', start: 17.75, mins: 150, steady: 9, clouds: [[1900, -3700, 2000, 95, 8, 80, 4, 8], [500, -1500, 1900, 80, 18, 90, 5, 6], [3000, -200, 1800, 75, 28, 95, -3, 6], [-2800, 2000, 1700, 45, 35, 90, 0, 0]] },
-  ridge: { name: 'Ridge burst', blurb: 'It hardly rains in the city. It pours on the Aravallis, and the Aravallis send it down.', start: 15.5, mins: 210, steady: 6, clouds: [[4400, 1300, 1900, 120, 5, 95, -4, 2], [3900, 3200, 1900, 105, 20, 115, -8, 0], [4300, -1300, 1800, 95, 25, 100, -8, -2], [4300, -3300, 1500, 70, 30, 100, -8, -2]] },
-  west: { name: 'Old city soak', blurb: 'Comes in from the west and stops over the lowest part of the map, where water already likes to be.', start: 6.5, mins: 180, steady: 10, clouds: [[-4600, 2300, 2100, 70, 5, 110, 6, 0], [-2300, 3300, 1900, 80, 20, 120, 5, 1], [-1000, -800, 1900, 75, 35, 115, 5, -2]] },
-  night: { name: 'All-nighter', blurb: 'Never heavy. Never stops. The soil gives up around midnight.', start: 20.5, mins: 300, steady: 17, clouds: [[1500, 0, 4200, 9, 60, 250, 0, 0]] },
+  office: { name: 'Six o\'clock shower', blurb: 'Short, furious, and timed for the drive home. It sits over the offices and the malls.', start: 17.75, mins: 150, steady: 9, clouds: [[1900, -3700, 2100, 110, 8, 80, 4, 8], [300, -1500, 2100, 105, 18, 90, 5, 6], [3000, 0, 1900, 95, 28, 95, -3, 6], [-3000, 1900, 1900, 80, 35, 95, 0, 0]] },
+  ridge: { name: 'Ridge burst', blurb: 'It hardly rains in the city. It pours on the Aravallis, and the Aravallis send it down.', start: 15.5, mins: 210, steady: 9, clouds: [[4400, 1300, 1900, 120, 5, 95, -4, 2], [3900, 3200, 1900, 105, 20, 115, -8, 0], [4300, -1300, 1800, 95, 25, 100, -8, -2], [3800, -3300, 1700, 95, 30, 100, -8, -2]] },
+  west: { name: 'Old city soak', blurb: 'Comes in from the west and stops over the lowest part of the map, where water already likes to be.', start: 6.5, mins: 180, steady: 10, clouds: [[-4600, 2300, 2100, 95, 5, 110, 6, 0], [-2300, 3300, 2100, 105, 20, 120, 5, 1], [-900, -1000, 2000, 105, 35, 115, 5, -2]] },
+  night: { name: 'All-nighter', blurb: 'Never heavy. Never stops. The soil gives up around midnight.', start: 20.5, mins: 300, steady: 22, clouds: [[1500, 0, 4200, 9, 60, 250, 0, 0]] },
 };
 export const ORDER = ['office', 'ridge', 'west', 'night'];
 
