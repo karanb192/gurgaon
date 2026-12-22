@@ -45,7 +45,7 @@ export class Dress {
       for (const b of c.barricades) if (!b.gone) h.bar.put(b.x, city.surface(b.x, b.z, city.ground(b.x, b.z) + 1).y, b.z, b.yaw);
       for (const s of c.stalls) if (!s.gone) h[s.chai ? 'chai' : 'cart'].put(s.x, city.ground(s.x, s.z), s.z, s.yaw);
       for (const b of c.bumps) b.kind === 'heap' ? h.heap.put(b.x, b.y, b.z, b.yaw) : h[b.painted ? 'brk' : 'brk2'].put(b.x, b.y, b.z, b.yaw, null, 0, 0, b.w, 1, 1);
-      for (const q of c.potholes) if (d < 240) (q.wet ? h.holeWet : h.hole).put(q.x, q.y, q.z, q.a, null, 0, 0, q.r, 1, q.r * .8);
+      for (const q of c.potholes) if (d < 240) (q.wet ? h.holeWet : h.hole).put(q.x, q.y, q.z, q.a, null, q.p, q.q, q.r, 1, q.r * .8);
       for (const q of c.tubes) h.tube.put(q.x, q.y, q.z, q.yaw, null, 0, 0, 1, 1, 1, [0, 1.8, 0, 0]);
       if (this.ownLamps) for (const l of c.lamps) h.lamp.put(l.x, l.y, l.z, l.yaw, null, 0, 0, 1.6, l.h, 6, [0, 1, 0, 0]);
       for (const b of c.boards) { h.frame.put(b.x, city.ground(b.x, b.z), b.z, b.yaw); this.boards.put(b, city.ground(b.x, b.z)); }

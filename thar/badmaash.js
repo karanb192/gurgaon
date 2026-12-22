@@ -69,7 +69,7 @@ export class Badmaash {
 
   // ---- every simulated frame
   update(dt, x) {
-    this.t += dt; const c = this.car, v = c.speed, kmh = v * 3.6, G = this.game, f = c.fwd(); this.feed = this.feed.filter(q => this.t - q.t < 3.2); this._trail(); if (!this.on) return; this.vpeak = Math.max(v, (this.vpeak || 0) - dt * 4);
+    this.t += dt; const c = this.car, v = c.speed, kmh = c.kmh, G = this.game, f = c.fwd(); this.feed = this.feed.filter(q => this.t - q.t < 3.2); this._trail(); if (!this.on) return; this.vpeak = Math.max(v, (this.vpeak || 0) - dt * 4);
     if (this.reel) { this.reel.t -= dt; this.reelBest = Math.max(this.reelBest, this.score - this.reel.from); if (this.reel.t <= 0) { const got = this.score - this.reel.from, views = Math.max(41, Math.round(got * (28 + Math.random() * 30))); this.reel = null; this.heat = Math.min(5.9, this.heat + .6); this.say(got > 0 ? `${views.toLocaleString('en-IN')} views. Ek traffic police ka bhi sai.` : `${views} views. “Bhai ne toh auto ki tarah chalayi.”`, 'plain'); this.snd.chime(1, 3); } }
     // continuous offences
     const road = c.road, moving = v > 4; if (G.wrong > 1) this.flow('wrong', 45, dt); if (kmh > 98 && c.on !== 'ground') this.flow('fast', 16 + (kmh - 98) * .5, dt); if (this.mods.hooter && moving) { this.flow('hooter', 16, dt); if ((this.hootT = (this.hootT || 0) - dt) < 0) { this.hootT = .7; this.traffic.horn(c); } } if (x.beat && moving) this.flow('music', 5, dt); if (x.horn) { this.hornT = (this.hornT || 0) + dt; if (this.hornT > 1.2) this.flow('horn', 14, dt); } else this.hornT = 0;

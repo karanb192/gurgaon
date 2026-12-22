@@ -4,10 +4,10 @@ const n = (b, id) => b.rows[id]?.n || 0, s = (b, id) => b.rows[id]?.s || 0;
 
 // hour: time of day. slack: seconds added for the job itself. get(b, r) reads progress, n is what counts as done.
 export const RUNS = [
-  { id: 'late', name: 'Late ho gya', from: 'MG Road', to: 'Cyber Hub', hour: 9.6, slack: 25, tasks: [{ text: 'Break 3 different rules', n: 3, get: b => b.kinds }], par: 1500 },
-  { id: 'red', name: 'Laal batti, kati free', from: 'Sikanderpur', to: 'Sector 56', hour: 18.1, slack: 55, tasks: [{ text: 'Jump 2 red lights', n: 2, get: b => n(b, 'red') }], par: 4000 },
-  { id: 'wrong', name: 'Ulta raasta', from: 'Galleria Market', to: 'Cyber City', hour: 8.4, slack: 45, tasks: [{ text: 'Drive on the wrong side', n: 12, unit: 's', get: b => s(b, 'wrong') }], par: 5000 },
-  { id: 'jam', name: 'Sadak apni sai', from: 'Sector 29', to: 'MG Road', hour: 13, slack: 80, tasks: [{ text: 'Park in the middle and block traffic', n: 6, unit: 's', get: b => s(b, 'block') }], par: 3000 },
+  { id: 'late', name: 'Late ho gya', from: 'MG Road', to: 'Cyber Hub', hour: 9.6, slack: 75, tasks: [{ text: 'Break 3 different rules', n: 3, get: b => b.kinds }], par: 1500 },
+  { id: 'red', name: 'Laal batti, kati free', from: 'Sikanderpur', to: 'Sector 56', hour: 18.1, slack: 130, tasks: [{ text: 'Jump 2 red lights', n: 2, get: b => n(b, 'red') }], par: 4000 },
+  { id: 'wrong', name: 'Ulta raasta', from: 'Galleria Market', to: 'Cyber City', hour: 8.4, slack: 110, tasks: [{ text: 'Drive on the wrong side', n: 12, unit: 's', get: b => s(b, 'wrong') }], par: 5000 },
+  { id: 'jam', name: 'Sadak apni sai', from: 'Sector 29', to: 'MG Road', hour: 13, slack: 120, tasks: [{ text: 'Park in the middle and block traffic', n: 6, unit: 's', get: b => s(b, 'block') }], par: 3000 },
   { id: 'reel', name: 'Reel bana le', from: 'Iffco Chowk', to: 'Cyber City', hour: 17.4, slack: 35, tasks: [{ text: 'Score 3,000 in one reel', n: 3000, get: b => b.reelBest }], par: 8000 },
   { id: 'air', name: 'Hawa mein', from: 'Ambience Mall', to: 'Aravalli Hills', hour: 7.2, slack: 70, tasks: [{ text: 'Time in the air', n: 2, unit: 's', get: b => b.airTime }], par: 3000 },
   { id: 'police', name: 'Peeche police', from: 'Udyog Vihar', to: 'Iffco Chowk', hour: 21, slack: 60, tasks: [{ text: 'Shake off the police', n: 1, get: b => b.escapes }], par: 10000 },

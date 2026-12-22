@@ -47,7 +47,7 @@ export class Game {
   }
   horn() { this._feel('horn', 1); }
   update(dt, traffic, camFlash) {
-    this.t += dt; const c = this.car, S = this.s, v = c.speed; S.km += v * dt / 1000; if (v * 3.6 > S.top) S.top = v * 3.6;
+    this.t += dt; const c = this.car, S = this.s, v = c.speed; S.km += v * dt / 1000; if (c.kmh > S.top) S.top = c.kmh;
     for (const p of this.places) if (Math.hypot(p.x - c.x, p.z - c.z) < 170 && !S.found.includes(p.name) && !this.quiet && !this.run) { S.found.push(p.name); this.say(p, 'place'); this.sound.chime(1, 4); this.save(); break; }
     // lifts
     if (this.run) { this.waiting.length = 0; } else if (!this.ride) { for (let i = this.waiting.length - 1; i >= 0; i--) if (dist(this.waiting[i], c) > 900) this.waiting.splice(i, 1); if (this.t > this.next && this.waiting.length < 3) { this.next = this.t + 1.5; this._offer(); } for (const p of this.waiting) if (dist(p, c) < 9.5 && v < 2.2) { this._board(p); break; } }
@@ -60,7 +60,7 @@ export class Game {
     if (this.miss.size > 300) this.miss.clear();
     const sl = v > 7 && !c.air ? Math.abs(Math.atan2(c.vR, Math.max(.1, c.vF))) : 0; if (sl > .22 && c.vF > 4) { this.drift += dt; this.driftM += v * dt; this.driftOff = 0; } else if (this.drift > 0 && (this.driftOff = (this.driftOff || 0) + dt) > .35) { if (this.drift > .9 && this.driftM > 14) { if (this.driftM > S.drift) S.drift = this.driftM; this._feel('drift', 1); this.b?.hit('drift', Math.min(400, this.driftM * 3.2), `${this.driftM | 0} m sideways`); this.say(`${this.driftM | 0} m aada-tedha`, this.driftM > 45 ? 'big' : 'good'); } this.drift = this.driftM = 0; }
     const rd = c.road && c.road.oneway && c.road.rank < 5 && c.on !== 'ground' ? roadHere(this.w, c.x, c.z, c.y, 12, r => r === c.road) : null, f = c.fwd(); if (rd && rd.dx * f.x + rd.dz * f.z < -.6 && v > 5) { this.wrong += dt; if (!this.b?.on && this.wrong > 3.5 && this._once('wrong', 45)) this.say(pick(['Ulta chaal rya sai. Kisi ne farak koni.', 'U-turn bacha liya bhai ne.']), 'plain'); } else this.wrong = 0;
-    if (!this.quiet) for (const k of this.cams) if (Math.hypot(k.x - c.x, k.z - c.z) < 32 && v * 3.6 > k.lim + 8 && this._once('cam' + k.x, 40)) { S.fines += 2000; camFlash(); this.sound.shutter(); this.b?.hit('cam', 280, `${Math.round(v * 3.6)} past the camera`); this.say({ speed: Math.round(v * 3.6), lim: k.lim, name: k.name, total: S.fines }, 'challan'); this.save(); } else if (v > 6 && v * 3.6 <= k.lim && Math.hypot(k.x - c.x, k.z - c.z) < 20 && (this.b?.t || 0) > 15 && this._once('ucam' + k.x, 60)) this.b.good('cam', 100, 'Limit mein? Camera bore ho gya.');
+    if (!this.quiet) for (const k of this.cams) if (Math.hypot(k.x - c.x, k.z - c.z) < 32 && c.kmh > k.lim + 8 && this._once('cam' + k.x, 40)) { S.fines += 2000; camFlash(); this.sound.shutter(); this.b?.hit('cam', 280, `${Math.round(c.kmh)} past the camera`); this.say({ speed: Math.round(c.kmh), lim: k.lim, name: k.name, total: S.fines }, 'challan'); this.save(); } else if (v > 6 && c.kmh <= k.lim && Math.hypot(k.x - c.x, k.z - c.z) < 20 && (this.b?.t || 0) > 15 && this._once('ucam' + k.x, 60)) this.b.good('cam', 100, 'Limit mein? Camera bore ho gya.');
     if ((this._sv = (this._sv || 0) + dt) > 15) { this._sv = 0; this.save(); }
   }
 }

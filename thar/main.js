@@ -162,7 +162,7 @@ export async function boot() {
   }
   const api = window.__game = {
     ready: false, hold: false, runs, RUNS, startRun, leaveRun, car, city, world, traffic, dress, snd, sky, cam, nav, game, ui, rig, scene, renderer, camera, places, marks, low,
-    get state() { return { mode, x: car.x, y: car.y, z: car.z, speed: car.speed, kmh: car.speed * 3.6, heading: ((-car.yaw * 57.2958) % 360 + 360) % 360, yaw: car.yaw, on: car.on, road: car.road?.name || car.road?.cls || '', air: car.air, hour: sky.hour, traffic: traffic.list.length, fps: Math.round(fps), ratio, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
+    get state() { return { mode, x: car.x, y: car.y, z: car.z, speed: car.speed, kmh: car.kmh, heading: ((-car.yaw * 57.2958) % 360 + 360) % 360, yaw: car.yaw, on: car.on, road: car.road?.name || car.road?.cls || '', air: car.air, hour: sky.hour, traffic: traffic.list.length, fps: Math.round(fps), ratio, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     begin, teleport: async (x, z, yaw, y, rank) => { begin(); await teleport(x, z, yaw, y, rank); return api.state; }, find: n => places.find(p => p.name === n), jump: n => act.jump(places.find(p => p.name === n)),
     /** One frame of the game with this input, nothing drawn. */
     simStep(dt, i) { api.hold = true; touch.gas = i.throttle || 0; touch.brake = i.brake || 0; touch.steer = -(i.steer || 0); touch.hand = i.hand || 0; left = sim(dt); touch.gas = touch.brake = touch.steer = touch.hand = 0; api.hold = false; last = performance.now(); },

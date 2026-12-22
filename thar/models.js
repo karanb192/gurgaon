@@ -185,7 +185,7 @@ export function heap() { const s = new Shape(), W = 1.9, L = 4.2, N = 12, H = (a
 /** A hole with a broken gravel rim. wet: last week's rain is still in it. */
 export function pothole(wet) {
   const s = new Shape(), n = 16, ring = [[1, '#77706380'.slice(0, 7), 1.7], [.82, '#3a3530', 2.7], [.6, wet ? '#5f747c' : '#1a1715', wet ? 1.1 : 3.9]];
-  ring.forEach(([r, c, f], q) => { const g = new THREE.CircleGeometry(r, n), P = g.attributes.position; for (let i = 1; i < P.count; i++) { const a = (i - 1) / n * Math.PI * 2, k = .84 + .1 * Math.sin(a * 3 + f) + .08 * Math.sin(a * 5 + f * 2); P.setXY(i, P.getX(i) * k, P.getY(i) * k); } g.rotateX(-Math.PI / 2); g.translate(0, .010 + q * .005, 0); s.add(g, c); }); return s;
+  ring.forEach(([r, c, f], q) => { const g = new THREE.CircleGeometry(r, n), P = g.attributes.position; for (let i = 1; i < P.count; i++) { const a = (i - 1) / n * Math.PI * 2, k = .84 + .1 * Math.sin(a * 3 + f) + .08 * Math.sin(a * 5 + f * 2); P.setXY(i, P.getX(i) * k, P.getY(i) * k); } g.rotateX(-Math.PI / 2); g.translate(0, .016 + q * .006, 0); s.add(g, c); }); return s;
 }
 export function lampPost() { const s = new Shape(); s.cyl(0, .5, 0, .06, .1, 1, '#8c9192', PLAIN, null, 7); s.box(0, .995, -.13, .05, .008, .30, '#8c9192'); s.box(0, .99, -.26, .16, .012, .12, '#ffe9c0', HEAD); return s; }
 export function boardFrame() { const s = new Shape(); for (const x of [-2.6, 2.6]) s.box(x, 3.0, .25, .26, 6.4, .26, '#6d7274'); s.box(0, 7.0, .12, 9.2, 4.2, .16, '#4a4f51'); for (const y of [5.4, 7, 8.6]) s.box(0, y, .3, 9, .12, .12, '#5d6365'); s.box(0, 4.72, -.35, 9.2, .05, .7, '#5d6365'); return s; }

@@ -21,7 +21,7 @@ export class Streaks {
     this.m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#fff3dc', transparent: true, opacity: 0, depthWrite: false })); this.m.frustumCulled = false; scene.add(this.m);
   }
   update(car, cam, night, calm) {
-    const v = car.speed, a = calm ? 0 : clampS((v - 15) / 22), P = this.p.array; this.m.visible = a > 0; if (!a) return; this.m.material.opacity = a * (night > .5 ? .16 : .34); const ux = car.vx / v, uz = car.vz / v, L = v * .034;
+    const v = car.speed, a = calm ? 0 : clampS((v - 11) / 24), P = this.p.array; this.m.visible = a > 0; if (!a) return; this.m.material.opacity = a * (night > .5 ? .16 : .34); const ux = car.vx / v, uz = car.vz / v, L = v * .034;
     this.at.forEach((q, i) => { const dx = q.x - cam.x, dz = q.z - cam.z, fw = dx * ux + dz * uz; if (fw < 1 || fw > 75 || Math.abs(dx * -uz + dz * ux) > 17) { const f = fw < 1 && fw > -40 ? 55 + Math.random() * 18 : 4 + Math.random() * 68; let s = (Math.random() - .5) * 32; if (Math.abs(s) < 2.6) s += s < 0 ? -2.6 : 2.6; q.x = cam.x + ux * f - uz * s; q.z = cam.z + uz * f + ux * s; q.y = car.y + .25 + Math.random() ** 1.6 * 4.4; } const k = i * 6; P[k] = q.x; P[k + 1] = q.y; P[k + 2] = q.z; P[k + 3] = q.x + ux * L; P[k + 4] = q.y; P[k + 5] = q.z + uz * L; }); this.p.needsUpdate = true;
   }
 }
