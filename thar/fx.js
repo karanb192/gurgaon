@@ -14,6 +14,19 @@ export class Dust {
   update(dt, H) { this.m.material.uniforms.H.value = H; let n = 0; const P = this.pos.array, C = this.dat.array, S = this.sz.array; for (const p of this.p) { if (p.life <= 0) continue; p.life -= dt; const k = Math.exp(-dt * 1.7); p.vx *= k; p.vz *= k; p.vy = p.vy * k + .12 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt; const q = Math.max(0, p.life / p.max); P[n * 3] = p.x; P[n * 3 + 1] = p.y; P[n * 3 + 2] = p.z; C[n * 4] = p.r; C[n * 4 + 1] = p.g; C[n * 4 + 2] = p.b; C[n * 4 + 3] = p.a * q * Math.min(1, (1 - q) * 9); S[n++] = p.size; } this.g.setDrawRange(0, n); this.pos.needsUpdate = this.dat.needsUpdate = this.sz.needsUpdate = true; }
 }
 
+/** Bits of dust and leaf that hang still in the air. You only see them because you are moving. */
+export class Streaks {
+  constructor(scene, cap = 90) {
+    this.cap = cap; this.at = Array.from({ length: cap }, () => ({ x: 1e9, y: 0, z: 1e9 })); const g = this.g = new THREE.BufferGeometry(); this.p = new THREE.BufferAttribute(new Float32Array(cap * 6), 3); this.p.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', this.p);
+    this.m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: '#fff3dc', transparent: true, opacity: 0, depthWrite: false })); this.m.frustumCulled = false; scene.add(this.m);
+  }
+  update(car, cam, night, calm) {
+    const v = car.speed, a = calm ? 0 : clampS((v - 11) / 24), P = this.p.array; this.m.visible = a > 0; if (!a) return; this.m.material.opacity = a * (night > .5 ? .16 : .34); const ux = car.vx / v, uz = car.vz / v, L = v * .034;
+    this.at.forEach((q, i) => { const dx = q.x - cam.x, dz = q.z - cam.z, fw = dx * ux + dz * uz; if (fw < 1 || fw > 75 || Math.abs(dx * -uz + dz * ux) > 17) { const f = fw < 1 && fw > -40 ? 55 + Math.random() * 18 : 4 + Math.random() * 68; let s = (Math.random() - .5) * 32; if (Math.abs(s) < 2.6) s += s < 0 ? -2.6 : 2.6; q.x = cam.x + ux * f - uz * s; q.z = cam.z + uz * f + ux * s; q.y = car.y + .25 + Math.random() ** 1.6 * 4.4; } const k = i * 6; P[k] = q.x; P[k + 1] = q.y; P[k + 2] = q.z; P[k + 3] = q.x + ux * L; P[k + 4] = q.y; P[k + 5] = q.z + uz * L; }); this.p.needsUpdate = true;
+  }
+}
+const clampS = v => v < 0 ? 0 : v > 1 ? 1 : v;
+
 export class Skids {
   constructor(scene, cap = 900) { this.cap = cap; this.k = 0; const g = this.g = new THREE.BufferGeometry(); this.p = new THREE.BufferAttribute(new Float32Array(cap * 12), 3); this.a = new THREE.BufferAttribute(new Float32Array(cap * 4), 1); const ix = []; for (let i = 0; i < cap; i++) ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); g.setAttribute('position', this.p); g.setAttribute('al', this.a); g.setIndex(ix); this.m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, vertexShader: 'attribute float al;varying float a;void main(){a=al;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(.03,.028,.025,a);}' })); this.m.frustumCulled = false; this.m.renderOrder = 2; scene.add(this.m); this.last = [null, null, null, null]; }
   mark(w, x, y, z, rx, rz, al) { const l = this.last[w]; if (al <= .02) { this.last[w] = null; return; } if (l && Math.hypot(x - l.x, z - l.z) < .22) return; const n = { x, y, z, al, a: [x - rx * .11, y + .025, z - rz * .11], b: [x + rx * .11, y + .025, z + rz * .11] }; if (l && Math.hypot(x - l.x, z - l.z) < 2.5) { const k = this.k = (this.k + 1) % this.cap; this.p.array.set([...l.a, ...l.b, ...n.a, ...n.b], k * 12); this.a.array.set([l.al, l.al, al, al], k * 4); this.p.needsUpdate = this.a.needsUpdate = true; } this.last[w] = n; }

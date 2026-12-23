@@ -7,7 +7,8 @@ const GEARS = [0, 4.6, 2.75, 1.85, 1.35, 1.02];
 
 export class Vehicle {
   constructor(world) {
-    this.world = world; this.wheels = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([s, e]) => ({ lx: s * SPEC.track / 2, lf: e * SPEC.wheelbase / 2, front: e > 0, comp: STATIC, load: 0, y: 0, spin: 0, slip: 0, ground: true, soft: false, lat: 0, probe: { y: 0, kind: 'road', road: null, soft: false, edge: 0 } }));
+    // the car covers more ground than the dial says: a true 120 looks slow on a screen
+    this.dial = .85; this.world = world; this.wheels = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([s, e]) => ({ lx: s * SPEC.track / 2, lf: e * SPEC.wheelbase / 2, front: e > 0, comp: STATIC, load: 0, y: 0, spin: 0, slip: 0, ground: true, soft: false, lat: 0, probe: { y: 0, kind: 'road', road: null, soft: false, edge: 0 } }));
     this.input = { steer: 0, throttle: 0, brake: 0, hand: 0 }; this.events = []; this.bodies = null; this.acc = 0; this.place(0, 0, 0);
   }
   place(x, z, yaw, y) {
@@ -18,6 +19,8 @@ export class Vehicle {
     const f = this.fwd(), h = {}; for (const w of this.wheels) { const p = this.world.floor(this.x + f.rx * w.lx + f.x * w.lf, this.z + f.rz * w.lx + f.z * w.lf, this.y, w.probe); w.y = p ? p.y : this.y; }
     const [a, b, c, d] = this.wheels.map(w => w.y); this.y = (a + b + c + d) / 4; this.pitch = (a + b - c - d) / 2 / SPEC.wheelbase; this.roll = (a + c - b - d) / 2 / SPEC.track; return h;
   }
+  /** What the speedometer says, and what every rule, camera and slip goes by. */
+  get kmh() { return this.speed * 3.6 * this.dial; }
   fwd() { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return { x: -s, z: -c, rx: c, rz: -s }; }
   heightAt(lf, lx) { return this.y + lf * this.pitch - lx * this.roll; }
 

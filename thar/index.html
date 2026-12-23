@@ -28,7 +28,8 @@
     <span class="hi" lang="hi">थार</span>
     <h1>All of Gurgaon.<br>One Thar.</h1>
     <p class="rule">Bad driving earns points. Good driving costs you.</p>
-    <button id="go" class="go">Start driving</button>
+    <button id="go" class="go">Roam freely</button>
+    <button id="win" class="go two">Play to win</button>
   </div>
   <div class="find">
     <label for="home">Or start from your own lane</label>
@@ -58,6 +59,7 @@
     <button data-k="pause" title="Pause (Esc)"><svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zm7.5 0H18v16h-4.5z"/></svg><kbd>Esc</kbd></button>
   </nav>
   <div id="ride" hidden><b></b><q></q><div class="to"><span></span><time></time></div><div class="mood"><i></i></div><button id="drop">Drop them here</button></div>
+  <div id="run" hidden><b></b><div class="to"><span></span><time></time></div><ul></ul></div>
   <div id="chit" hidden><span></span><button aria-label="Clear route">Clear</button></div>
   <canvas id="mini" width="400" height="400"></canvas>
   <div id="speed" class="mile"><span class="cap" id="gear">1</span><b id="kmh">0</b><i>km/h</i></div>
@@ -84,6 +86,7 @@
   <div class="sheet">
     <h2>Pulled over</h2>
     <button id="resume" class="go">Keep driving</button>
+    <div class="mode"><button id="m-runs">Play to win</button><button id="m-again">Restart this run</button><button id="m-leave">Leave the run and roam</button></div>
     <div class="paints" role="radiogroup" aria-label="Paint"></div>
     <label class="slide">Time of day <output id="clock"></output><input id="hour" type="range" min="0" max="23.9" step="0.1"></label>
     <div class="sw"><button id="q-flow" aria-pressed="true">Clock runs</button><button id="q-busy" aria-pressed="true">Traffic</button><button id="q-low" aria-pressed="false">Lighter graphics</button><button id="q-points" aria-pressed="true">Points for bad driving</button></div>
@@ -101,7 +104,11 @@
   </div>
 </section>
 
-<section id="bill" hidden><div class="wrap"><canvas id="paper"></canvas><div class="acts"><button id="b-pay" class="go"></button><button id="b-papa">Call Papa</button><button id="b-save">Save picture</button></div></div></section>
+<section id="runs" hidden><div class="sheet"><div class="top"><h2>Play to win</h2><span id="r-stars"></span></div><p>Reach the place before the clock runs out, with the job done. If the police catch you, the run is over.</p><ol id="r-list"></ol><button id="r-back" class="plainlink">Back</button></div></section>
+
+<section id="done" hidden><div class="sheet"><h2 id="d-title"></h2><p id="d-line"></p><div id="d-stars"></div><ul id="d-tasks"></ul><p id="d-score"></p><button id="d-next" class="go"></button><div class="mode"><button id="d-again"></button><button id="d-list">All runs</button><button id="d-slip">See the slip</button><button id="d-roam">Roam freely</button></div></div></section>
+
+<section id="bill" hidden><div class="wrap"><canvas id="paper"></canvas><p id="b-note" hidden></p><div class="acts"><button id="b-pay" class="go"></button><button id="b-papa">Call Papa</button><button id="b-save">Save picture</button></div></div></section>
 
 <section id="fail" hidden><div class="sheet"><h2></h2><p></p><p><a href="../">Back to the front page</a></p></div></section>
 <noscript><p style="position:fixed;inset:40% 10%;z-index:9">This game needs JavaScript switched on.</p></noscript>

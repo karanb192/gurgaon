@@ -152,6 +152,11 @@ export class World {
       if (!own && r.rank <= 6 && flat && !r.tunnel) { const step = r.rank < 5 ? 32 : 40; every(step, step / 2, t => { const p = at(t, -(w + .75)); if (this._onRoad(p.x, p.z, r, .1)) return; const y = city.ground(p.x, p.z); solid({ kind: 'lamp', x: p.x, z: p.z, r: .12, y0: y - 1, y1: y + 8 }); }); }
       if (r.tunnel) every(11, 5, t => { for (const q of w > 4 ? [-w * .5, w * .5] : [0]) { const p = at(t, q), y = city.ground(p.x, p.z) - .68; if (city.roadY(r, i, t, p.x, p.z) < y - 3.4) c.tubes.push({ x: p.x, y, z: p.z, yaw }); } });
       if (!own && r.rank < 5 && !r.tunnel && city._median && Math.max(Math.abs(r.off[i]), Math.abs(r.off[i + 1])) <= .25) this._dividers(c, r, i, L, w, at, solid);
+      // potholes: no road in this city is without them, the highway included. They come in families, each laid flat on the slope of the road.
+      if (r.rank !== 8 && r.rank !== 14 && Math.abs(r.off[i + 1] - r.off[i]) < .3) every(r.rank < 2 ? 52 : r.rank < 5 || r.rank > 8 ? 32 : 24, 9 + rnd(r.id, 5) * 14, (t, k) => {
+        if (rnd(r.id, k, 65) > .56) return; const side = (rnd(r.id, k, 66) - .5) * r.width * .78, n = 1 + Math.floor(rnd(r.id, k, 69) ** 2 * 3.6);
+        for (let j = 0; j < n; j++) { const R = (j ? .3 : .45) + rnd(k, r.id, 67 + j * 7) ** 2 * (j ? .5 : .95), u = clamp(t + (j ? (rnd(r.id, k, 70 + j) - .5) * 6 / L : 0), 0, 1), p = at(u, clamp(side + (j ? (rnd(r.id, k, 75 + j) - .5) * 2.6 : 0), -w + R + .2, w - R - .2)); const a = rnd(k, r.id, 68 + j) * 6, y = q => city.roadY(r, i, clamp(u + ((q[0] - p.x) * ux + (q[1] - p.z) * uz) / L, 0, 1), q[0], q[1]), Sa = Math.sin(a), Ca = Math.cos(a), dz = (y([p.x + Sa * R, p.z + Ca * R]) - y([p.x - Sa * R, p.z - Ca * R])) / (2 * R), dx = (y([p.x + Ca * R, p.z - Sa * R]) - y([p.x - Ca * R, p.z + Sa * R])) / (2 * R); c.potholes.push({ kind: 'hole', x: p.x, z: p.z, r: R, d: .035 + R * .075, y: y([p.x, p.z]), a, p: -Math.atan(dz), q: Math.atan(dx), wet: rnd(r.id, k, 90) < .15 }); }
+      });
       if (!flat || r.tunnel) continue;
       const nearEnd = Math.min(s0, r.length - s1);
       // speed breakers
@@ -174,7 +179,6 @@ export class World {
         const n = 2 + Math.floor(rnd(r.id, k, 34) * 3); for (let j = 0; j < n; j++) { const a = j * 1.9 + rnd(r.id, k, 35), m = 1.9 + rnd(k, j, 36) * .7; const h = { x: p.x + nx * side * Math.abs(Math.cos(a)) * m * .6 + ux * Math.sin(a) * m, z: p.z + nz * side * Math.abs(Math.cos(a)) * m * .6 + uz * Math.sin(a) * m }; c.people.push({ ...h, yaw: Math.atan2(h.x - p.x, h.z - p.z), tint: rnd(r.id, k, 37 + j) }); }
       });
       if (r.rank >= 3 && r.rank <= 7 && nearEnd > 6) every(210, 70 + rnd(r.id, 6) * 100, (t, k) => { if (rnd(r.id, k, 61) > .5) return; const p = at(t, (rnd(r.id, k, 62) < .5 ? -1 : 1) * (w + .5)); c.dogs.push({ x: p.x, z: p.z, yaw: rnd(k, r.id, 63) * 6.3, tint: rnd(k, r.id, 64) }); });
-      if (r.rank >= 5 && r.rank <= 7) every(60, 13, (t, k) => { if (rnd(r.id, k, 65) > .4) return; const p = at(t, (rnd(r.id, k, 66) - .5) * r.width * .7); c.potholes.push({ kind: 'hole', x: p.x, z: p.z, r: .55 + rnd(k, r.id, 67) * .6, y: city.roadY(r, i, t, p.x, p.z), a: rnd(k, r.id, 68) * 6 }); });
       // people on foot, at the edge of the road because there is a parked car on the footpath
       if (r.rank >= 2 && r.rank <= 7 && L > 5) every(village ? 13 : r.rank <= 4 ? 75 : 48, rnd(r.id, 11) * 12, (t, k) => {
         if (rnd(r.id, k, 111) > .4 + bz * .6) return; const side = rnd(r.id, k, 112) < .5 ? -1 : 1, off = side * (w + .15 + rnd(r.id, k, 113) * (r.rank <= 4 ? 1.3 : .4)), p = at(t, off); if (!this.clear(p.x, p.z, .7, 0) || this._onRoad(p.x, p.z, r, .2)) return; c.walkers.push({ x: p.x, z: p.z, ux, uz, a: -Math.min(L * t, 14), b: Math.min(L * (1 - t), 14), s: rnd(r.id, k, 114) * 28, dir: rnd(r.id, k, 115) < .5 ? 1 : -1, v: 1.05 + rnd(r.id, k, 116) * .5, tint: rnd(r.id, k, 117), type: rnd(r.id, k, 118) });
@@ -231,11 +235,13 @@ export class World {
     let y = s.y; const road = s.road, soft = s.kind === 'ground' || (road && road.rank === 14);
     if (soft) y += (Math.sin(x * 1.9 + z * .7) + Math.sin(z * 2.3 - x * 1.1)) * .016; else if (road && road.rank > 4) y += Math.sin(x * 1.3 + z * 1.7) * .007;
     for (const b of this.near.bumps) {
-      const ex = x - b.x, ez = z - b.z; if (b.kind === 'hole') { const q = (ex * ex + ez * ez) / (b.r * b.r); if (q < 1 && road && Math.abs(b.y - s.y) < .5) y -= .075 * (1 - q); continue; } const a = ex * b.ux + ez * b.uz; if (a > b.len || a < -b.len) continue; const l = Math.abs(ex * -b.uz + ez * b.ux); if (l > b.w / 2 + .1 || Math.abs(b.y - s.y) > 1.6) continue;
+      const ex = x - b.x, ez = z - b.z; if (b.kind === 'hole') { const q = (ex * ex + ez * ez) / (b.r * b.r); if (q < 1 && road && Math.abs(b.y - s.y) < .5) y -= b.d * (1 - q); continue; } const a = ex * b.ux + ez * b.uz; if (a > b.len || a < -b.len) continue; const l = Math.abs(ex * -b.uz + ez * b.ux); if (l > b.w / 2 + .1 || Math.abs(b.y - s.y) > 1.6) continue;
       if (b.kind === 'breaker') y += b.h * (.5 + .5 * Math.cos(Math.PI * a / b.len)); else { const e = Math.min(1, (b.w / 2 + .1 - l) / .7), q = Math.abs(a) / b.len; y = Math.max(y, b.y + b.h * Math.min(1, (1 - q) * 1.25) ** 1.15 * e); }
     }
     out.y = y; out.kind = s.kind; out.road = road; out.soft = soft; out.edge = s.edge; return out;
   }
+  /** The pothole a wheel at x,z is in, or null. */
+  hole(x, z) { for (const b of this.near.bumps) if (b.kind === 'hole' && (x - b.x) ** 2 + (z - b.z) ** 2 < b.r * b.r * .6) return b; return null; }
   /** Is there a retaining wall, ramp side or parapet at this point for a body whose floor is at h? */
   walled(x, z, h, from) {
     const s = this.city.surface(x, z, h + 1.9);
