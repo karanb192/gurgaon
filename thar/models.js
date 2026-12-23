@@ -182,6 +182,23 @@ export function breaker(painted) { // 1 m wide unit along x, stretched to the ro
   const s = new Shape(), N = 10; for (let i = 0; i < 12; i++) for (let k = 0; k < N; k++) { const z = q => -.62 + 1.24 * q / N, y = q => .13 * (.5 + .5 * Math.cos(Math.PI * z(q) / .62)) + .012, x0 = -.5 + i / 12, x1 = x0 + 1 / 12; s.quad([x0, y(k), z(k)], [x0, y(k + 1), z(k + 1)], [x1, y(k + 1), z(k + 1)], [x1, y(k), z(k)], painted ? (i % 2 ? '#cfa324' : '#1f1f20') : i % 5 === 3 ? '#4d4a46' : '#3a3836', PLAIN); } return s;
 }
 export function heap() { const s = new Shape(), W = 1.9, L = 4.2, N = 12, H = (a, l) => { const e = Math.min(1, Math.max(0, (W - l) / .7)), q = Math.min(1, Math.abs(a) / L); return 1.05 * Math.min(1, (1 - q) * 1.25) ** 1.15 * e; }; for (let i = 0; i < N; i++) for (let k = 0; k < N; k++) { const x = q => -W + 2 * W * q / N, z = q => -L + 2 * L * q / N, p = (a, b) => [x(a), H(z(b), Math.abs(x(a))) + Math.sin(a * 5.1 + b * 3.3) * .02, z(b)]; s.quad(p(i, k), p(i, k + 1), p(i + 1, k + 1), p(i + 1, k), (i * 7 + k * 5) % 6 ? '#93795a' : '#a3512f', PLAIN); } for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 1.9 + (i % 5) * .22; s.box(Math.cos(a) * Math.min(r, 2), .06, Math.sin(a) * r * 1.9, .22, .12, .12, '#a3472a', PLAIN, [.3, a, .2]); } return s; }
+/** A ramp seen from its lip: the run-up lies towards +z, the drop towards -z. b: { w, len, h, back, big }, top(a): height a metres past the lip. */
+export function ramp(b, top) {
+  const s = new Shape(), X = b.w / 2, N = 16, big = b.big, y = z => top(-z), slab = (x0, x1, z1, z0, up, c) => s.quad([x0, y(z1) + up, z1], [x1, y(z1) + up, z1], [x1, y(z0) + up, z0], [x0, y(z0) + up, z0], c, PLAIN);
+  for (let i = 0; i < N; i++) { const z1 = b.len * (1 - i / N), z0 = b.len * (1 - (i + 1) / N); slab(-X, X, z1, z0, 0, big ? (i % 2 ? '#45433f' : '#403e3b') : i % 3 ? '#8a6d4c' : '#7c6143');
+    for (const [q, w] of [[1, .32], [-1, .32]]) if (big) slab(q > 0 ? X - w : -X, q > 0 ? X : -X + w, z1, z0, .012, i % 2 ? '#f2b81c' : '#1b1b1a');
+    const side = big ? (i % 4 ? '#b1aa9c' : '#9c9587') : '#75583b'; s.quad([X, -.5, z1], [X, -.5, z0], [X, y(z0), z0], [X, y(z1), z1], side, PLAIN); s.quad([-X, -.5, z0], [-X, -.5, z1], [-X, y(z1), z1], [-X, y(z0), z0], side, PLAIN); }
+  if (!big) for (const x of [-1.05, 1.05]) for (let i = 1; i < N; i++) slab(x - .42, x + .42, b.len * (1 - i / N), b.len * (1 - (i + 1) / N), .03, i % 4 ? '#c0935a' : '#9c7443'); // two rows of planks
+  // arrows on the deck, pointing at the sky
+  for (const m of big ? [.72, .5, .28] : [.62, .34]) { const z = b.len * m, d = b.len * .085, w = X * .5, t = d * .75, up = .035, c = big ? '#f7f4e8' : '#f2b81c'; for (const q of [-1, 1]) { const A = [q * w, y(z + d) + up, z + d], B = [q * w, y(z + d + t) + up, z + d + t], C = [0, y(z + t) + up, z + t], D = [0, y(z) + up, z]; q < 0 ? s.quad(B, C, D, A, c, PLAIN) : s.quad(C, B, A, D, c, PLAIN); } }
+  // the far side: nobody finished it
+  const L = big ? '#8b8478' : '#6d5237', K = 6; for (let i = 0; i < K; i++) for (let k = 0; k < 4; k++) { const z = q => -b.back * q / 4, x = q => -X + b.w * q / K, h = (p, q) => Math.max(-.3, y(z(q)) + (q && q < 4 ? Math.sin(p * 4.1 + q * 2.7) * .16 : 0)), P = (p, q) => [x(p), h(p, q), z(q)]; s.quad(P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), (i * 5 + k * 3) % 4 ? L : big ? '#a39b8c' : '#87684a', PLAIN); }
+  for (const q of [1, -1]) { const F = [[q * X, -.3, 0], [q * X, -.3, -b.back], [q * X, b.h, 0]]; q > 0 ? s.quad(F[0], F[1], F[2], F[2], L, PLAIN) : s.quad(F[1], F[0], F[2], F[2], L, PLAIN); }
+  if (big) { for (let i = 0; i < 11; i++) { const x = -X + .3 + i * (b.w - .6) / 10; s.bar([x, b.h - .34, .3], [x + Math.sin(i * 3) * .12, b.h - .5 - (i % 3) * .08, -.7 - (i * 7 % 5) * .12], .022, '#8f4a27', PLAIN, 4); } s.box(0, b.h - .55, .05, b.w, .5, .16, '#c3bcad'); }
+  // flags at the lip, so it shows from far off
+  for (const q of [-1, 1]) { const x = q * (X + .16), p = b.h + (big ? 2.6 : 1.9); s.bar([x, 0, .2], [x, p, .2], .045, '#b9813f', PLAIN, 5); for (const r of [0, 1]) { const a = [x, p - .75, .2], c = [x, p - .05, .2], d = [x + q * 1.0, p - .3, .2]; r ? s.quad(a, d, c, c, '#e2412c', PLAIN) : s.quad(d, a, c, c, '#e2412c', PLAIN); } if (big) s.ball(x, p + .1, .2, .13, .13, .13, '#ff8a1f', HEAD); }
+  for (const x of [X + .55, X + 2.75]) s.box(x, 1.55, b.len + .6, .09, 3.4, .09, '#7c8284'); return s;
+}
 /** A hole with a broken gravel rim. wet: last week's rain is still in it. */
 export function pothole(wet) {
   const s = new Shape(), n = 16, ring = [[1, '#77706380'.slice(0, 7), 1.7], [.82, '#3a3530', 2.7], [.6, wet ? '#5f747c' : '#1a1715', wet ? 1.1 : 3.9]];

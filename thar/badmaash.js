@@ -4,20 +4,24 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, pick = l => l[Math.random(
 
 // id: [name on the slip, toy fine]
 export const OFFENCES = {
-  wrong: ['Driving on the wrong side', 1500], red: ['Jumping a red light', 1000], fast: ['Overspeeding', 1500], cam: ['Smiling at a speed camera', 2000], path: ['Using the footpath as a lane', 1000], divider: ['Taking the divider', 1200], barricade: ['Barricade was only a suggestion', 800], shave: ['Squeezing through gaps', 700], person: ['Making people jump', 1000], horn: ['Horn, for no reason', 500], hooter: ['Hooter, without being anybody', 2000], music: ['Music for the whole sector', 500], block: ['Parked in the middle of the road', 900], drift: ['Going sideways', 800], donut: ['Doughnuts, society parking style', 1500], air: ['Leaving the ground', 700], reel: ['Making a reel while driving', 2500], tail: ['Sitting on a bumper', 800], park: ['Short cut across a park', 1200],
+  wrong: ['Driving on the wrong side', 1500], red: ['Jumping a red light', 1000], fast: ['Overspeeding', 1500], cam: ['Smiling at a speed camera', 2000], path: ['Using the footpath as a lane', 1000], divider: ['Taking the divider', 1200], barricade: ['Barricade was only a suggestion', 800], shave: ['Squeezing through gaps', 700], person: ['Making people jump', 1000], horn: ['Horn, for no reason', 500], hooter: ['Hooter, without being anybody', 2000], music: ['Music for the whole sector', 500], block: ['Parked in the middle of the road', 900], drift: ['Going sideways', 800], donut: ['Doughnuts, society parking style', 1500], air: ['Leaving the ground', 700], ramp: ['Flying off an unfinished flyover', 2500], gaali: ['Gaali, out of the window', 500], reel: ['Making a reel while driving', 2500], tail: ['Sitting on a bumper', 800], park: ['Short cut across a park', 1200],
 };
 const MODS = { film: ['Full black film', 1500], plate: ['Number plate says SYSTEM', 2500], led: ['Lights visible from Jaipur', 1500] };
 const RANKS = [[-1e9, 'Sharif aadmi'], [0, 'Learner’s licence'], [1000, 'Colony ka hero'], [3500, 'Sector mein charcha'], [9000, 'Bhaiya ji'], [20000, 'Full system'], [45000, 'Sab te bada bhaukaal']];
 export const rankOf = s => { let r = RANKS[0][1]; for (const [n, t] of RANKS) if (s >= n) r = t; return r; };
 
 // Haryanvi in Roman letters, kept close enough to Hindi that anyone from Gurgaon follows it.
-const SAY = {
+export const SAY = {
   red: ['Red light? Kunsi red light?', 'Laal batti toh sajawat khatir sai.', 'Rukna doosron ka kaam sai.'], wrong: ['Ulta chaal rya sai, poore confidence te.', 'Tu galat koni. Baaki sab ulte aa re sain.', 'U-turn bacha liya bhai ne.'],
   redstop: ['Red pe ruk gya? Tabiyat theek sai?', 'Peeche aale ghabra gye. Thar ruk kyun gyi?', 'Itna shareef kad te ho gya?'],
   tail: ['Itna paas? Uska fuel meter bhi dikh rya sai.', 'Thoda aur paas, phir number plate bhi ek.'], park: ['Yahan sadak koni thi. Ib sai.', 'Park tha bhai. Tha.'],
   decent: ['Ghani der te koi rule koni toda.', 'Izzat ghat ri sai, bhai.', 'Doosri Thar aale baat banaan lag gye.', 'Log sochenge gaadi kiraye ki sai.', 'Speed limit mein? Yo Thar sai ya auto?', 'Alto aale tau ne sir hila diya. Khush sai.', 'Driving sikhaan aala khushi te ro rya sai.'],
   way: ['Rasta de diya? Thar group te nikaal diya tanne.', 'Usne samajh koni aaya. Thar ruk gyi!'], signal: ['Indicator? Gurgaon mein? Ghana dler sai.', 'Indicator de diya. Ib sabne bera sai tu kit jaavega.', 'Yo button kaam bhi karya kare sai?'],
   person: ['Side ho le, tau! Thar aari sai.', 'Paidal? Is zamane mein?', 'Zebra crossing? Woh toh design sai.', 'Bach gya! Reflex badhiya sain.', 'Tau ne aaj ki kasrat kar li.', 'Gaali toh padi. Sunayi koni di.'], emi: ['EMI aalon ki 20 missed call.', 'Papa: “Gaadi kit sai?”', 'Mummy: “Dheere chala. Aur dahi leta aaiye.”', 'Society group: “Yo Thar kiski sai?”', 'Cousin ne gaadi chahiye. Ek shaadi, teen din.', 'Insurance aalon ne teri reel dekh li.'],
+  // every gaali is bleeped before anybody can hear it
+  gaali: ['Abe dhakkan! Teri toh [beep]!', 'Baawli booch! Gaadi chala rya sai ya hal?', 'Oye tinde! Licence mele te liya tha ke?', 'Ullu ke [beep]! Side ho le!', '[beep] [beep] [beep]! Baaki ghar ja ke.', 'Abe lauki! Sadak tere phoophe ki sai?', 'Tau bhi tez chalave sai, [beep]!', 'Chaal nikal, [beep] ke [beep]!'],
+  back: ['“Tu utar. Phir batau.”', '“Mhara phoopha police mein sai!”', '“Pehle gaadi toh dho le!”', '“Tera number likh liya!”', '“Teri kisht baaki sai, bhai.”', '“Itna gussa? BP check kara le.”'], quiet: ['Koi sune koni rya. Par mann halka ho gya.', 'Khaali sadak ne gaali? Tabiyat theek sai?'], copgaali: ['Police ne gaali? Ib toh gya tu.', 'Unne sab sun liya. Challan lamba hovega.'],
+  ramp: ['Flyover adhoora tha. Tanne poora kar diya.', 'Thar koni, helicopter sai.', 'Suspension ne resign kar diya.', 'Neeche aale ne photo kheench li.', 'Airport pe bata do.'],
   spotted: ['Police aagi. Sab dekh liya unne.', 'Peeche neeli batti sai. DJ koni.', 'Bhaag le bhai, police aagi.'], lost: ['Nikal gya! Par number likh liya unne.', 'Gaayab! Ib challan SMS pe aavega.'], lostSystem: ['Nikal gya! Unne number likhya: SYSTEM.'],
 };
 
@@ -61,6 +65,12 @@ export class Badmaash {
     const p = (8 + Math.max(0, this.score) * .006) * Math.min(3, 1 + (idle - 12) / 12) * dt; this.score -= p; r.p -= p; this.leak.p += p; this._feed(this.leak.key, -this.leak.p, 'No rule broken');
   }
   signal() { if (this.on && this._once('signal', 4)) this.good('signal', 100); }
+  /** Lean out and say it. It pays by how many drivers hear it, and somebody always has a reply. Aimed at drivers only. */
+  gaali() {
+    if (!this._once('gaali', 1.7)) return; const c = this.car, near = this.traffic.list.filter(a => Math.hypot(a.x - c.x, a.z - c.z) < 32), cop = this.pcr && this.pcr.gap < 45, line = pick(SAY.gaali.filter(l => l !== this.lastGaali)); this.lastGaali = line; this.say(line, 'good'); this.snd.gaali(line.split('[beep]').length - 1);
+    if (near.length || cop) { this.hit('gaali', 35 * Math.min(4, near.length) + (cop ? 150 : 0), cop ? 'Gaali to the police' : near.length > 1 ? `Gaali heard by ${near.length}` : 'Gaali'); if (cop && this.on) this.heat = Math.min(5.9, this.heat + .6); } for (const a of near.slice(0, 2)) { a.honk = .7 + Math.random(); a.angry = 2; }
+    this.reply = { t: 1.6, l: pick(cop ? SAY.copgaali : near.length ? SAY.back : SAY.quiet) };
+  }
 
   // ---- signals: same clock as the traffic uses
   ahead() {
@@ -69,7 +79,7 @@ export class Badmaash {
 
   // ---- every simulated frame
   update(dt, x) {
-    this.t += dt; const c = this.car, v = c.speed, kmh = c.kmh, G = this.game, f = c.fwd(); this.feed = this.feed.filter(q => this.t - q.t < 3.2); this._trail(); if (!this.on) return; this.vpeak = Math.max(v, (this.vpeak || 0) - dt * 4);
+    this.t += dt; if (this.reply && (this.reply.t -= dt) < 0) { this.say(this.reply.l, 'plain'); this.reply = null; } const c = this.car, v = c.speed, kmh = c.kmh, G = this.game, f = c.fwd(); this.feed = this.feed.filter(q => this.t - q.t < 3.2); this._trail(); if (!this.on) return; this.vpeak = Math.max(v, (this.vpeak || 0) - dt * 4);
     if (this.reel) { this.reel.t -= dt; this.reelBest = Math.max(this.reelBest, this.score - this.reel.from); if (this.reel.t <= 0) { const got = this.score - this.reel.from, views = Math.max(41, Math.round(got * (28 + Math.random() * 30))); this.reel = null; this.heat = Math.min(5.9, this.heat + .6); this.say(got > 0 ? `${views.toLocaleString('en-IN')} views. Ek traffic police ka bhi sai.` : `${views} views. “Bhai ne toh auto ki tarah chalayi.”`, 'plain'); this.snd.chime(1, 3); } }
     // continuous offences
     const road = c.road, moving = v > 4; if (G.wrong > 1) this.flow('wrong', 45, dt); if (kmh > 98 && c.on !== 'ground') this.flow('fast', 16 + (kmh - 98) * .5, dt); if (this.mods.hooter && moving) { this.flow('hooter', 16, dt); if ((this.hootT = (this.hootT || 0) - dt) < 0) { this.hootT = .7; this.traffic.horn(c); } } if (x.beat && moving) this.flow('music', 5, dt); if (x.horn) { this.hornT = (this.hornT || 0) + dt; if (this.hornT > 1.2) this.flow('horn', 14, dt); } else this.hornT = 0;

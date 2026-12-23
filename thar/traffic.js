@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.js';
 import { laneOffset, lanes } from './world.js';
 import { Herd } from './dress.js';
+import { along, inWay } from './ramps.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const CRUISE = [20, 17, 12, 11, 10, 8, 7, 5.5, 5, 11.5, 10.5, 9.5, 9, 8, 5];
@@ -28,7 +29,7 @@ export class Traffic {
   }
   clear() { this.list.length = 0; this.cands.length = 0; this.ct = 0; }
   _candidates(x, z) {
-    const R = this.range, out = this.cands, f = this.f || { x: 0, z: -1 }; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.length < 25 || this.w.shut.has(r.id * 65536 + i) || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .06][r.rank]; if (!w) return; const px = r.pts[i * 2] - x, pz = r.pts[i * 2 + 1] - z, fw = px * f.x + pz * f.z, sd = Math.abs(px * f.z - pz * f.x), line = sd < 26 + Math.abs(fw) * .12, g = (line ? (fw > 0 ? 7 : 3) : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 900); this.stops = this.w.city.signals.filter(q => Math.hypot(q[0] - x, q[1] - z) < R);
+    const R = this.range, out = this.cands, f = this.f || { x: 0, z: -1 }; out.length = 0; let sum = 0; this.w.city._eachSeg(x, z, R, (r, i, t, d) => { if (r.rank === 8 || r.closed || r.length < 25 || this.w.shut.has(r.id * 65536 + i) || d > R || i % 2) return; const w = [9, 6, 5, 4, 3, 1.4, 1.1, .8, 0, 3, 3, 2, 2, 2, .06][r.rank]; if (!w) return; const px = r.pts[i * 2] - x, pz = r.pts[i * 2 + 1] - z, fw = px * f.x + pz * f.z, sd = Math.abs(px * f.z - pz * f.x), line = sd < 26 + Math.abs(fw) * .12, g = (line ? (fw > 0 ? 7 : 3) : 1) * w; sum += g; out.push(sum, r, i, d); }); this.sum = sum; this.density = Math.min(1, sum / 900); this.stops = this.w.city.signals.filter(q => Math.hypot(q[0] - x, q[1] - z) < R);
   }
   spawn(x, z, near, cam) {
     const L = this.cands, n = L.length / 4; if (!n) return; const q = this.rand() * this.sum; let a = 0, b = n - 1; while (a < b) { const m = a + b >> 1; if (L[m * 4] < q) a = m + 1; else b = m; } const r = L[a * 4 + 1], i = L[a * 4 + 2], px = r.pts[i * 2], pz = r.pts[i * 2 + 1], d = Math.hypot(px - x, pz - z);
@@ -39,7 +40,7 @@ export class Traffic {
   add(kind, r, i, dir, wrong = false) {
     const M = this.models[kind], K = KIND[kind], T = TINT[kind]; if (dir > 0) i = Math.min(i, r.n - 2); else i = Math.max(i, 1); const big = M.wid > 2, n = lanes(r), lane = big ? 0 : this.rand() * n | 0;
     const a = { kind, K, len: M.len, wid: M.wid, mass: M.mass, r, i, dir, u: 0, lane, wrong, off: 0, shift: 0, shiftT: 0, v: CRUISE[r.rank] * K.v * .7, vmax: .86 + this.rand() * .3, x: 0, z: 0, y: 0, yaw: 0, pitch: 0, roll: 0, vx: 0, vz: 0, brake: 0, tint: T[this.rand() * T.length | 0], dust: this.rand() * .6 + (kind === 'truck' || kind === 'tractor' ? .2 : 0), still: 0, honk: 2 + this.rand() * 14, knock: 0, spin: 0, seed: this.rand(), jump: wrong || small2(kind) && this.rand() < .45, back: this.rand() * 3 | 0, turn: 0 };
-    a.off = this._off(a); const p = this._point(a); for (const b of this.list) if (Math.hypot(b.x - p.x, b.z - p.z) < (b.len + a.len) / 2 + 3) return; if (r.rank >= 5 && this.w.city.collide(p.x, p.z, a.wid / 2, 0)) return;
+    a.off = this._off(a); const p = this._point(a); for (const b of this.list) if (Math.hypot(b.x - p.x, b.z - p.z) < (b.len + a.len) / 2 + 3) return; if (r.rank >= 5 && this.w.city.collide(p.x, p.z, a.wid / 2, 0) || inWay(this.w.ramps, p.x, p.z, 8, 5, .4)) return;
     a.x = p.x; a.z = p.z; a.yaw = Math.atan2(-p.dx, -p.dz); a.y = this.w.city.roadY(r, clamp(dir > 0 ? i : i - 1, 0, r.n - 2), dir > 0 ? 0 : 1, a.x, a.z); a.hit = (ix, iz, w, pow) => { if (pow < 1.2) return; a.knock = Math.min(2.6, .5 + pow * .16); a.kx = (a.kx || 0) + ix + a.vx * .6; a.kz = (a.kz || 0) + iz + a.vz * .6; a.spin = clamp(a.spin + w, -4, 4); a.v = 0; a.angry = 3; }; this._step(a, a.len * .5 + 2); this.list.push(a); return a;
   }
   _off(a) { const r = a.r; if (a.wrong) return r.width / 2 - 1; let o = laneOffset(r, a.lane); if (a.wid < 1 && r.width > 5) o -= Math.min(.7, r.width * .06); return o; }
@@ -49,7 +50,7 @@ export class Traffic {
     for (let n = 0; n < 12 && m > 0; n++) {
       const p = a.r.pts, j = a.i + a.dir, L = Math.hypot(p[j * 2] - p[a.i * 2], p[j * 2 + 1] - p[a.i * 2 + 1]) || .01, rest = L * (1 - a.u); if (m < rest) { a.u += m / L; return true; } m -= rest;
       const ex = this.w.exits(a.r, j, a.dir, a.wrong && a.r.oneway); let best = null, bs = -1e9; const dx = (p[j * 2] - p[a.i * 2]) / L, dz = (p[j * 2 + 1] - p[a.i * 2 + 1]) / L;
-      for (const e of ex) { if (e.r.rank === 8 && a.r.rank !== 8) continue; const q = e.r.pts, k = e.i + e.dir, ex2 = q[k * 2] - q[e.i * 2], ez2 = q[k * 2 + 1] - q[e.i * 2 + 1], l = Math.hypot(ex2, ez2) || 1, c = (dx * ex2 + dz * ez2) / l; if (c < -.5) continue; const s = c * 1.4 - Math.max(0, e.r.rank % 9 - a.r.rank % 9) * .12 + (e.r === a.r ? .25 : 0) + this.rand() * .9 - (e.r.length < 25 && e.r.rank > 4 ? .8 : 0); if (s > bs) { bs = s; best = e; a.turn = Math.abs(dx * ez2 - dz * ex2) / l > .5 ? Math.sign(dx * ez2 - dz * ex2) : 0; } }
+      for (const e of ex) { if (e.r.closed || e.r.rank === 8 && a.r.rank !== 8) continue; const q = e.r.pts, k = e.i + e.dir, ex2 = q[k * 2] - q[e.i * 2], ez2 = q[k * 2 + 1] - q[e.i * 2 + 1], l = Math.hypot(ex2, ez2) || 1, c = (dx * ex2 + dz * ez2) / l; if (c < -.5) continue; const s = c * 1.4 - Math.max(0, e.r.rank % 9 - a.r.rank % 9) * .12 + (e.r === a.r ? .25 : 0) + this.rand() * .9 - (e.r.length < 25 && e.r.rank > 4 ? .8 : 0); if (s > bs) { bs = s; best = e; a.turn = Math.abs(dx * ez2 - dz * ex2) / l > .5 ? Math.sign(dx * ez2 - dz * ex2) : 0; } }
       if (!best) { a.end = true; return false; } if (best.r !== a.r) { a.r = best.r; if (a.wrong && !a.r.oneway) a.wrong = false; a.lane = Math.min(a.lane, lanes(a.r) - 1); a.want = this._off(a); } a.i = best.i; a.dir = best.dir; a.u = 0;
     }
     return true;
@@ -58,6 +59,7 @@ export class Traffic {
   update(dt, car, blocks, cam, instant) {
     this.t += dt; const W = this.w.city, L = this.list, R = this.range; this.ct -= dt; if (this.ct <= 0 || !this.cands.length) { this.ct = 1.6; if (car.fwd) { const f = car.fwd(); this.f = car.vF < -3 ? { x: -f.x, z: -f.z } : f; } this._candidates(car.x, car.z); }
     const want = Math.round(this.max * this.busy * (.07 + .93 * this.density)); if (instant) for (let i = 0; i < 400 && L.length < want; i++) this.spawn(car.x, car.z, 24); else for (let i = 0; i < 6 && L.length < want; i++) this.spawn(car.x, car.z, 80, cam);
+    const ramps = this.w.ramps.filter(b => Math.hypot(b.x - car.x, b.z - car.z) < R + 150), solid = ramps.map(b => ({ x: b.x - b.ux * b.len / 2, z: b.z - b.uz * b.len / 2, y: b.y, len: b.len + b.back, wid: b.w }));
     const me = { x: car.x, z: car.z, y: car.y, vx: car.vx, vz: car.vz, len: 4.1, wid: 1.9, me: true };
     for (let q = L.length - 1; q >= 0; q--) {
       const a = L[q], d = Math.hypot(a.x - car.x, a.z - car.z); a.d = d; let gone = d > R + 40 || a.end || Math.max(Math.abs(a.x), Math.abs(a.z)) > W.half - 30; if (a.still > 25 && d > 60) gone = true; if (cam && d > 105 && (a.x - cam.x) * cam.f.x + (a.z - cam.z) * cam.f.z < -90) gone = true; if (gone && a.end && d < 120 && cam) { a.end = false; a.dir *= -1; a.i = clamp(a.i, a.dir > 0 ? 0 : 1, a.dir > 0 ? a.r.n - 2 : a.r.n - 1); if (a.r.oneway) a.wrong = !a.wrong; gone = false; a.u = 0; a.off = this._off(a); } if (gone) { L[q] = L.at(-1); L.pop(); continue; }
@@ -67,7 +69,13 @@ export class Traffic {
       }
       // who is in the way?
       let gap = 1e9, lead = null, lv = 0; const see = 8 + a.v * 2.4, look = b => { const dx = b.x - a.x, dz = b.z - a.z; if (dx > see || dx < -see || dz > see || dz < -see) return; const fw = dx * f0 + dz * f1; if (fw < 0) return; if (Math.abs((b.y ?? a.y) - a.y) > 2.6) return; const sd = Math.abs(dx * -f1 + dz * f0); if (sd > (a.wid + b.wid) / 2 + .22 + (b.me ? .2 : 0)) return; const g = fw - (a.len + b.len) / 2; if (g < gap) { gap = g; lead = b; lv = (b.vx || 0) * f0 + (b.vz || 0) * f1; } };
-      for (const b of L) if (b !== a) look(b); look(me); for (const b of blocks) look(b);
+      for (const b of L) if (b !== a) look(b); look(me); for (const b of blocks) look(b); for (const b of solid) look(b);
+      // a ramp ahead: merge out of its lane in good time, to whichever side the rest of the road is on
+      for (const b of ramps) {
+        const [m, s] = along(b, a.x, a.z); if (m < -b.len - 135 || m > b.back + 135 || Math.abs(s) > 16 || Math.abs(a.y - b.y) > 1.5) continue; const c = f0 * b.ux + f1 * b.uz, to = c > 0 ? -b.len - m : m - b.back; let side = s > 0 ? 1 : -1;
+        if (c * a.dir > .85 && to > -b.len - b.back - a.len) { const P = a.r.pts, i = a.i * 2, j = i + a.dir * 2, g = Math.sign(c), mid = along(b, P[i] + (P[j] - P[i]) * a.u, P[i + 1] + (P[j + 1] - P[i + 1]) * a.u)[1]; side = mid > 0 ? 1 : -1; const over = (b.w + a.wid) / 2 + .45 - s * side; if (over > -.3) { a.shift2 = clamp(a.shift + Math.max(0, over) * side * g, -a.r.width, a.r.width); a.shiftT = .5; } }
+        if (m > -b.len - a.len / 2 && m < b.back + a.len / 2) { const deep = (b.w + a.wid) / 2 + .35 - s * side; if (deep > 0) { const k = Math.min(deep, dt * 5) * side; a.x -= b.uz * k; a.z += b.ux * k; } } // nobody drives through it, whichever way they came
+      }
       if (this.stops && !a.jump) for (const q of this.stops) { const dx = q[0] - a.x, dz = q[1] - a.z, l = Math.hypot(dx, dz); if (l > see + 14 || l < 9) continue; const c = (dx * f0 + dz * f1) / l; if (c < .86) continue; const ew = Math.abs(f0) > Math.abs(f1), red = ((this.t + q[0] * .1) % 26 < 13) === ew; if (!red) continue; const g = l * c - 13 - a.len / 2; if (g > -3 && g < gap) { gap = Math.max(.3, g); lead = STOP; lv = 0; } }
       let vt = CRUISE[a.r.rank] * a.K.v * a.vmax; if (a.wrong) vt *= .62; const pt = this._point(a), hx = pt.x - a.x, hz = pt.z - a.z, want = Math.atan2(-hx, -hz), err = Math.atan2(Math.sin(want - a.yaw), Math.cos(want - a.yaw)); vt *= clamp(1.25 - Math.abs(err) * 1.5, .25, 1); if (a.rush > 0) { a.rush -= dt; vt *= 1.25; }
       let acc = a.K.a * (1 - (a.v / Math.max(vt, .5)) ** 3); if (lead) { const s0 = lead.me && !a.angry ? 2.2 : 1.6, dv = a.v - lv, need = s0 + Math.max(0, a.v * (1.1 - a.K.n * .35) + a.v * dv / (2 * Math.sqrt(a.K.a * 3.2))); acc -= a.K.a * (need / Math.max(gap, .4)) ** 2; if (gap < .5 && dv > 0) acc = -9; }

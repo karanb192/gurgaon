@@ -1,5 +1,6 @@
 // Drives a Vehicle along the road graph: the robot test, the title screen and "drive for me" all use it.
 import { Route, laneOffset } from './world.js';
+import { along, inWay } from './ramps.js';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const CRUISE = [30, 24, 20, 17, 14, 12, 9.5, 8, 7, 15, 14, 13, 12, 11, 8];
 
@@ -23,7 +24,7 @@ export class Autopilot {
   aim(dist) {
     const P = this.route.pts; let k = this.route.k, u = this.route.t, left = dist;
     while (k < P.length - 2) { const L = Math.hypot(P[k + 1].x - P[k].x, P[k + 1].z - P[k].z), rest = L * (1 - u); if (left <= rest) { u += left / (L || 1); break; } left -= rest; k++; u = 0; }
-    u = Math.min(1, u); const a = P[k], b = P[k + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, e = a.out || a, r = e.r, off = laneOffset(r, this.lane ?? 9) * (r.rank > 4 ? .8 : 1);
+    u = Math.min(1, u); const a = P[k], b = P[k + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, e = a.out || a, r = e.r, big = inWay(this.w.ramps.filter(b => b.big), a.x + dx * u, a.z + dz * u, 60, 12, 5), s = big && dx / l * big.ux + dz / l * big.uz > .85 ? along(big, a.x + dx * u, a.z + dz * u)[1] : 0, off = Math.min(laneOffset(r, this.lane ?? 9) * (r.rank > 4 ? .8 : 1), s ? -s - big.w / 2 - 1.5 : 99); // round a ramp, not over it
     let x = a.x + dx * u - dz / l * off, z = a.z + dz * u + dx / l * off; const i = e.dir > 0 ? e.i : e.i - 1; if (r.rank >= 5) { const h = this.w.city.collide(x, z, 1.25, 0); if (h) { x = h.x; z = h.z; } } return { x, z, dx: dx / l, dz: dz / l, r, y: this.w.city.roadY(r, clamp(i, 0, r.n - 2), e.dir > 0 ? u : 1 - u, x, z) };
   }
   drive(dt) {
