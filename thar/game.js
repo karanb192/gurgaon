@@ -1,5 +1,6 @@
 // What there is to do: lifts, places to find, stunts, speed cameras. No drawing except the people waiting.
 import { roadHere } from './autopilot.js';
+import { SAY } from './badmaash.js';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), pick = (l, r = Math.random()) => l[Math.min(l.length - 1, r * l.length | 0)];
 
 // mood: care hates bumps, rush hates delay, jump loves air, honk loves the horn, wild loves broken rules
@@ -39,7 +40,11 @@ export class Game {
   _feel(kind, amount) { const r = this.ride; if (!r) return; const M = { care: { hit: -.22, air: -.2, brake: -.03 }, rush: { hit: -.08, miss: .04 }, jump: { air: .3, hit: -.04, miss: .08, drift: .15 }, honk: { horn: .05, hit: -.08 }, wild: { rule: .12, hit: -.08 } }[r.who.mood], d = (M[kind] || 0) * amount; if (!d) return; r.mood = Math.max(0, Math.min(1, r.mood + d)); if (Math.abs(d) > .1 && r.age > 6 && this._once('line', 5)) { r.line = pick(d > 0 ? { jump: ['Phir se! Phir se!', 'Ek aur!'], wild: ['Got it! Ek aur, ek aur!', 'Yo toh viral sai!'], honk: ['Aur zor te!', 'Ib laag ri sai shaadi.'] }[r.who.mood] || ['Badhiya, badhiya.'] : { care: ['Arre baap re.', 'Arre, dheere!', 'Manne utaar de yahin.'], rush: ['Ladan ka time koni!'], jump: ['Aah! Phir se?'] }[r.who.mood] || ['Dhyaan te!']); r.lineT = 3.5; } }
   // ---- called by the main loop
   event(e) {
-    if (e.type === 'land' && e.air > .42) { const a = e.air; this._feel('air', Math.min(1.5, a)); if (a > this.s.air) this.s.air = a; this.b?.hit('air', 130 * Math.min(3, a), `${a.toFixed(1)} s in the air`); if (this.b) this.b.airTime += a; if (a > .55) this.say(a > 1.4 ? `${a.toFixed(1)} s hawa mein. Airport pe bata do.` : `${a.toFixed(1)} s hawa mein`, a > 1.1 ? 'big' : 'good'); }
+    if (e.type === 'land' && e.air > .42) {
+      const a = e.air, m = Math.round(e.dist); this._feel('air', Math.min(1.5, a)); if (a > this.s.air) this.s.air = a; if (this.b) this.b.airTime += a;
+      if (e.ramp?.big) this.b?.hit('ramp', 150 + 5 * Math.min(80, m), `${m} m off the flyover`); else this.b?.hit('air', 130 * Math.min(3, a), `${a.toFixed(1)} s in the air`);
+      if (a > .55) this.say(e.ramp && a > .8 ? `${a.toFixed(1)} s, ${m} m hawa mein. ${pick(SAY.ramp)}` : a > 1.4 ? `${a.toFixed(1)} s hawa mein. Airport pe bata do.` : `${a.toFixed(1)} s hawa mein`, a > 1.1 && !e.ramp ? 'big' : 'good');
+    }
     if (e.type === 'hit') { const p = e.power; if (p > 2.5) { this._feel('hit', Math.min(1.6, p / 6)); this.combo = 0; if (e.what !== 'cow') this.b?.crash(); } if (e.what === 'cow') { if (p > 1.2 && this._once('cow', 6)) { this.b?.cow(); this.say('Aage gaay sai. Dheere chala.', 'plain'); } } else if (p > 5 && e.body && this._once('dent', 9)) this.say(pick(['Arre bhai!', '“Tanne bera sai mera baap kaun sai?”', 'Utar ke baat karenge. Aaj koni.', 'Yo dent pehle te tha.']), 'plain'); }
     if (e.type === 'smash') { if (e.what === 'cart') { this._feel('hit', .8); if (this._once('cart', 4)) this.say('Kisi ke phal the, bhai. ₹300.', 'plain'); this.s.money = Math.max(0, this.s.money - 300); } else if (e.what === 'barricade') { this.b?.hit('barricade', 180, 'Through the barricade'); if (this._once('barr', 8)) this.say('Barricade toh bas salaah thi.', 'plain'); } else if (e.what === 'rail' && this._once('rail', 1.5)) this.b?.hit('divider', 150, 'Took the divider'); }
     if (e.type === 'hole') { this._feel('hit', .35); if (e.power > .5 && this._once('hole', 40)) this.say(pick(['Sadak mein gaddha koni. Gaddhe mein sadak sai.', 'Yo gaddha pichhle saal bhi yahin tha.', 'Suspension ne gaali di sai.', 'Isne bharan ka tender paas ho gya. 2019 mein.']), 'plain'); }

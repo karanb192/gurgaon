@@ -1,5 +1,6 @@
 // The 4x4. Four sprung wheels under a heavy body: planar motion with real tyre slip, plus heave, pitch and roll.
 // It cannot end up on its roof, because nobody enjoys that. World frame as in lib/city.js; yaw 0 faces north (-z).
+import { inWay } from './ramps.js';
 const G = 9.81, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const SPEC = { mass: 1700, wheelbase: 2.45, track: 1.56, cg: .78, radius: .4, halfW: .93, halfL: 1.95, k: 34000, cBump: 2300, cRebound: 3700, travel: .27, Iyaw: 2700, Ipitch: 2300, Iroll: 950, power: 128000, pull: 9800 };
 const STATIC = SPEC.mass * G / 4 / SPEC.k;
@@ -12,7 +13,7 @@ export class Vehicle {
     this.input = { steer: 0, throttle: 0, brake: 0, hand: 0 }; this.events = []; this.bodies = null; this.acc = 0; this.place(0, 0, 0);
   }
   place(x, z, yaw, y) {
-    const s = this.world.city.surface(x, z, y ?? this.world.city.ground(x, z) + 2); Object.assign(this, { x, z, yaw, y: s.y, vx: 0, vz: 0, vy: 0, wy: 0, pitch: 0, wp: 0, roll: 0, wr: 0, steer: 0, slopeF: 0, slopeR: 0, gear: 1, rpm: 900, shift: 0, air: 0, airTop: 0, speed: 0, vF: 0, vR: 0, slip: 0, on: s.kind, road: s.road, stuck: 0, fx: 0, brakeLight: false, soft: false, launchY: s.y });
+    const s = { ...this.world.city.surface(x, z, y ?? this.world.city.ground(x, z) + 2) }, up = this.world.rise(x, z); s.y += up; this.world.climb = up > 0; this.rampT = up ? .4 : 0; this.jump = null; Object.assign(this, { x, z, yaw, y: s.y, vx: 0, vz: 0, vy: 0, wy: 0, pitch: 0, wp: 0, roll: 0, wr: 0, steer: 0, slopeF: 0, slopeR: 0, gear: 1, rpm: 900, shift: 0, air: 0, airTop: 0, speed: 0, vF: 0, vR: 0, slip: 0, on: s.kind, road: s.road, stuck: 0, fx: 0, brakeLight: false, soft: false, launchY: s.y });
     this._deck = null; this.world.near.x = 1e9; this.world.focus(x, z); this.wheels.forEach(w => { w.y = s.y; w.comp = STATIC; }); this._settle(); this.safe = { x, z, yaw, y: this.y };
   }
   _settle() { // sit on whatever slope is here
@@ -63,6 +64,7 @@ export class Vehicle {
       const lF = Fl * cd + Fs * sd, lR = -Fl * sd + Fs * cd; FF += lF; FR += lR; Ty += w.lx * lF - w.lf * lR; w.spin = hand ? w.spin * .9 : vl / S.radius;
     }
     this.soft = soft >= 2; this.slip = slipMax; this.grounded = grounded;
+    let ramp = null; for (const w of H) if (w.ground && w.probe.ramp) ramp = w.probe.ramp; if (ramp) { this.rampT = .4; this.jump = { ramp, x: this.x, z: this.z }; } else if (this.rampT > 0) this.rampT -= dt; else if (grounded > 2 && !this.air) this.jump = null; this.world.climb = this.rampT > 0;
 
     // an anti-roll bar, so full lock at speed leans instead of tipping
     if (grounded >= 2) Tr -= clamp(this.roll - (H[0].y + H[2].y - H[1].y - H[3].y) / 2 / S.track, -.3, .3) * 24000;
@@ -85,7 +87,7 @@ export class Vehicle {
     const low = (H[0].y + H[1].y + H[2].y + H[3].y) / 4; if (this.y < low - .34) { const hit = -this.vy; this.y = low - .34; if (this.vy < 0) this.vy *= -.08; if (hit > 3) this.events.push({ type: 'bottom', power: hit }); }
 
     if (!grounded) { if (!this.air) { this.launchY = this.y; this.airTop = this.y; } this.air += dt; this.airTop = Math.max(this.airTop, this.y); }
-    else if (this.air) { if (this.air > .16) this.events.push({ type: 'land', air: this.air, drop: this.airTop - this.y, power: Math.max(0, -this.vy) }); this.air = 0; }
+    else if (this.air) { if (this.air > .16) { const j = this.jump; this.events.push({ type: 'land', air: this.air, drop: this.airTop - this.y, power: Math.max(0, -this.vy), ramp: j?.ramp, dist: j ? Math.hypot(this.x - j.x, this.z - j.z) : 0 }); } this.air = 0; if (!ramp) this.jump = null; }
     if (hits) this._hits(dt * 4);
   }
 
@@ -135,7 +137,7 @@ export class Vehicle {
     // edge of the map
     const E = c.half - 45; if (Math.abs(this.x) > E) { this.x = clamp(this.x, -E, E); this.vx *= -.2; this.events.push({ type: 'edge' }); } if (Math.abs(this.z) > E) { this.z = clamp(this.z, -E, E); this.vz *= -.2; this.events.push({ type: 'edge' }); }
     // last resort: wedged or fallen
-    this.stuck = jam ? this.stuck + dt : Math.max(0, this.stuck - dt * 2); if (!jam && !this.air && this.grounded === 4 && this.on !== 'ground' && this.stuck === 0) { this._safeT = (this._safeT || 0) + dt; if (this._safeT > .5) { this._safeT = 0; this.safe = { x: this.x, z: this.z, yaw: this.yaw, y: this.y }; } }
+    this.stuck = jam ? this.stuck + dt : Math.max(0, this.stuck - dt * 2); if (!jam && !this.air && this.grounded === 4 && this.on !== 'ground' && this.stuck === 0 && !(this.rampT > 0)) { this._safeT = (this._safeT || 0) + dt; if (this._safeT > .5) { this._safeT = 0; this.safe = { x: this.x, z: this.z, yaw: this.yaw, y: this.y }; } }
     if (this.stuck > .7 || this.y < c.ground(this.x, this.z) - 9) { const p = this.safe; this.events.push({ type: 'rescue', x: this.x, z: this.z, y: this.y }); this.place(p.x, p.z, p.yaw, p.y + .3); }
   }
   pointV(lf, nx, nz) { const f = this.fwd(); return (this.vx - f.rx * this.wy * lf) * nx + (this.vz - f.rz * this.wy * lf) * nz; }
@@ -153,7 +155,7 @@ export class Vehicle {
     if (!best) { const p = this.safe; this.place(p.x, p.z, p.yaw, p.y + .3); return; }
     const { road: r } = best; let dir = best.dx * f.x + best.dz * f.z >= 0 ? 1 : -1; if (r.oneway) dir = 1;
     const off = laneLeft(r), spots = []; for (const step of [0, 6, -6, 12, -12, 20, -20, 30, -30]) spots.push(step);
-    let pick = null; for (const s of spots) { const q = along(r, best.i, best.t, s), x = q.x + -q.dz * off * dir, z = q.z + q.dx * off * dir, y = c.roadY(r, q.i, q.t, x, z); const free = d => !c.collide(x + q.dx * d, z + q.dz * d, .95, y + .3), ok = !c.collide(x, z, 1.25, y + .3) && (free(4 * dir) && free(7 * dir) || free(-4 * dir) && free(-7 * dir)) && !(this.bodies && this.bodies(x, z).some(b => Math.hypot(b.x - x, b.z - z) < 4.5)); if (ok || !pick) { pick = { x, z, y, yaw: Math.atan2(-q.dx * dir, -q.dz * dir) }; if (ok) break; } }
+    let pick = null; for (const s of spots) { const q = along(r, best.i, best.t, s), x = q.x + -q.dz * off * dir, z = q.z + q.dx * off * dir, y = c.roadY(r, q.i, q.t, x, z); const free = d => !c.collide(x + q.dx * d, z + q.dz * d, .95, y + .3), ok = !c.collide(x, z, 1.25, y + .3) && !inWay(this.world.ramps, x, z, 16, 6) && (free(4 * dir) && free(7 * dir) || free(-4 * dir) && free(-7 * dir)) && !(this.bodies && this.bodies(x, z).some(b => Math.hypot(b.x - x, b.z - z) < 4.5)); if (ok || !pick) { pick = { x, z, y, yaw: Math.atan2(-q.dx * dir, -q.dz * dir) }; if (ok) break; } }
     this.place(pick.x, pick.z, pick.yaw, pick.y + .2); this._last = { x: this.x, z: this.z };
   }
 }

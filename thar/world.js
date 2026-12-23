@@ -1,6 +1,7 @@
 // The driveable world on top of lib/city.js: road graph, street furniture, and solid things.
 // No drawing here, so the robot driver uses exactly what the player drives on.
 import { LAND, hash } from '../lib/city.js';
+import { ramps, rise, inWay, along } from './ramps.js';
 
 export const CELL = 120;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -20,8 +21,8 @@ const OLD = [[-3767, -60, 900], [-3600, -1900, 420], [1805, -1355, 420], [1983, 
 
 export class World {
   constructor(city) {
-    this.city = city; this.cells = new Map(); this.near = { x: 1e9, z: 1e9, solids: [], bumps: [] }; this.removed = new Set();
-    this.roads = city.roads; this._deckH = {}; for (const r of city.roads) if (r.bridge) this._deckH[r.id] = r.off[0]; this._index(); this.flattened = this._flattenCulverts(); this.welded = this._weld(); this.levelled = this._level(); this.opened = this._openRoads(); this._seed();
+    this.city = city; this.cells = new Map(); this.near = { x: 1e9, z: 1e9, solids: [], bumps: [], ramps: [] }; this.climb = false; this.removed = new Set();
+    this.roads = city.roads; this._deckH = {}; for (const r of city.roads) if (r.bridge) this._deckH[r.id] = r.off[0]; this._index(); this.flattened = this._flattenCulverts(); this.welded = this._weld(); this.levelled = this._level(); this.opened = this._openRoads(); this.ramps = ramps(city); for (const b of this.ramps) if (!b.big) { const n = city.nearestRoad(b.x, b.z, 4, r => r.rank === 14); if (n) n.road.closed = true; } this._seed();
   }
 
   // ---- graph: which roads meet at a vertex
@@ -185,9 +186,9 @@ export class World {
       });
       // wires: every pole knows every other pole
       if (r.rank >= 5 && r.rank <= 7 && r.length > 40 && (village || rnd(r.id, 12) < .25)) every(27, 9, (t, k) => { const side = rnd(r.id, 13) < .5 ? 1 : -1, p = at(t, side * (w + .5)); if (this._onRoad(p.x, p.z, r, .2) || !this.clear(p.x, p.z, .25, 0)) return; const y = city.ground(p.x, p.z); c.poles.push({ x: p.x, z: p.z, y, yaw, k: r.id * 1000 + k }); solid({ kind: 'lamp', x: p.x, z: p.z, r: .14, y0: y - 1, y1: y + 7 }); });
-      // hoardings
+      // hoardings. An election one goes where a driver can read it, and at the very first spot of the first drive.
       if (r.rank <= 3 && !lastBoard) every(r.rank < 2 ? 300 : 380, 90 + rnd(r.id, 7) * 120, (t, k) => {
-        const side = r.oneway ? -1 : (rnd(r.id, k, 44) < .5 ? 1 : -1); for (const d of [w + 7.5, w + 11, w + 5]) { const p = at(t, side * d); if (this._onRoad(p.x, p.z, null, 5.2) || !this.clear(p.x, p.z, 5.5, 0)) continue; lastBoard = true; c.boards.push({ x: p.x, z: p.z, yaw: Math.atan2(-ux, -uz) + (side < 0 ? Math.PI : 0) + .24, text: Math.floor(rnd(r.id, k, 45) * 1e6) }); solid({ kind: 'pole', x: p.x, z: p.z, r: .35, y0: city.ground(p.x, p.z) - 1, y1: city.ground(p.x, p.z) + 11 }); return; }
+        const side = r.oneway ? -1 : (rnd(r.id, k, 44) < .5 ? 1 : -1); for (const d of [w + 7.5, w + 11, w + 5]) { const p = at(t, side * d); if (this._onRoad(p.x, p.z, null, 5.2) || !this.clear(p.x, p.z, 5.5, 0)) continue; lastBoard = true; c.boards.push({ x: p.x, z: p.z, yaw: Math.atan2(-ux, -uz) + (side < 0 ? Math.PI : 0) + .24, text: Math.floor(rnd(r.id, k, 45) * 1e6), vote: Math.hypot(p.x - 1552, p.z + 3668) < 9 || rnd(r.id, k, 46) < .85 && this._inSight(p.x, p.z, x0 + dx * t + ux * side * 34, z0 + dz * t + uz * side * 34) }); solid({ kind: 'pole', x: p.x, z: p.z, r: .35, y0: city.ground(p.x, p.z) - 1, y1: city.ground(p.x, p.z) + 11 }); return; }
       });
       // heaps of construction rubble: officially a nuisance, unofficially a ramp
       if (r.rank >= 3 && r.rank <= 14 && nearEnd > 10) every(r.cls === 'track' ? 85 : 520, 50 + rnd(r.id, 8) * 100, (t, k) => {
@@ -195,8 +196,20 @@ export class World {
         c.bumps.push({ kind: 'heap', x: p.x, z: p.z, ux, uz, w: 3.6, h: 1.05, len: 4.2, yaw, y: city.ground(p.x, p.z) });
       });
     }
+    this._clearRamps(c);
     for (const b of c.barricades) solid({ kind: 'barricade', x: b.x, z: b.z, r: b.r, y0: city.ground(b.x, b.z) - 1, y1: city.ground(b.x, b.z) + 1.4, ref: b });
     this._piers(c, id); return c;
+  }
+  /** Can a driver at x1,z1 see a board at x,z, or is there a tree in the way? */
+  _inSight(x, z, x1, z1) {
+    const { count, items } = this._trees, T = this.city.trees, ex = x1 - x, ez = z1 - z, L2 = ex * ex + ez * ez;
+    for (const id of new Set([this.cellId(x, z), this.cellId(x1, z1), this.cellId((x + x1) / 2, (z + z1) / 2)])) for (let k = count[id]; k < count[id + 1]; k++) { const i = items[k] * 3, dx = T[i] * .2 - x, dz = T[i + 1] * .2 - z, u = (dx * ex + dz * ez) / L2; if (u > -.08 && u < .85 && Math.hypot(dx - ex * u, dz - ez * u) < 4.4) return false; } return true;
+  }
+  /** Nothing stands on a ramp, in front of it or where you come down. Two barricades say so. */
+  _clearRamps(c) {
+    const R = this.ramps, x0 = (c.id % this.G + .5) * CELL - this.city.half, z0 = (Math.floor(c.id / this.G) + .5) * CELL - this.city.half; if (!R.some(b => Math.abs(b.x - x0) < 170 && Math.abs(b.z - z0) < 170)) return;
+    for (const k of ['cows', 'bumps', 'barricades', 'people', 'walkers', 'dogs', 'parked', 'stalls']) c[k] = c[k].filter(o => !inWay(R, o.x, o.z)); c.potholes = c.potholes.filter(o => !inWay(R, o.x, o.z, 5, 3)); c.solids = c.solids.filter(o => !('ref' in o) || !inWay(R, o.x, o.z));
+    for (const b of R) if (b.big) for (const s of [-1, 1]) { const m = -b.len - 13, q = s * (b.w / 2 - .9), x = b.x + b.ux * m - b.uz * q, z = b.z + b.uz * m + b.ux * q; if (this.cellId(x, z) === c.id) c.barricades.push({ x, z, yaw: b.yaw, r: .9 }); }
   }
   /** The engine draws a concrete divider on the highway, fences on other medians and a crash rail on the highway's edge. Make them felt:
    *  concrete stops you, the rest gives way with a bang. Same rules for where they stand as in lib/city.js. */
@@ -224,26 +237,31 @@ export class World {
   }
   /** Keep a short list of solids and bumps close to the car. */
   focus(x, z) {
-    const n = this.near; if (Math.hypot(x - n.x, z - n.z) < 6) return n; n.x = x; n.z = z; n.solids.length = n.bumps.length = 0;
+    const n = this.near; if (Math.hypot(x - n.x, z - n.z) < 6) return n; n.x = x; n.z = z; n.solids.length = n.bumps.length = 0; n.ramps = this.ramps.filter(b => Math.abs(b.x - x) < 45 && Math.abs(b.z - z) < 45);
     this.around(x, z, 16, c => { for (const s of c.solids) if (!s.gone && Math.abs(s.x - x) < 16 && Math.abs(s.z - z) < 16) n.solids.push(s); for (const b of c.bumps) if (Math.abs(b.x - x) < 22 && Math.abs(b.z - z) < 22) n.bumps.push(b); for (const b of c.potholes) if (Math.abs(b.x - x) < 18 && Math.abs(b.z - z) < 18) n.bumps.push(b); }); return n;
   }
 
   // ---- what a wheel rests on
   /** Highest surface no more than 0.55 m above h, plus speed breakers and grit. null if there is only a wall here. */
   floor(x, z, h, out) {
-    const s = this.city.surface(x, z, h - .75); if (s.y > h + .8 && !(s.kind === 'ground' && s.y < h + 2.2)) return null;
+    out.ramp = null; const s = this.city.surface(x, z, h - .75); if (s.y > h + .8 && !(s.kind === 'ground' && s.y < h + 2.2)) return null;
     let y = s.y; const road = s.road, soft = s.kind === 'ground' || (road && road.rank === 14);
     if (soft) y += (Math.sin(x * 1.9 + z * .7) + Math.sin(z * 2.3 - x * 1.1)) * .016; else if (road && road.rank > 4) y += Math.sin(x * 1.3 + z * 1.7) * .007;
     for (const b of this.near.bumps) {
       const ex = x - b.x, ez = z - b.z; if (b.kind === 'hole') { const q = (ex * ex + ez * ez) / (b.r * b.r); if (q < 1 && road && Math.abs(b.y - s.y) < .5) y -= b.d * (1 - q); continue; } const a = ex * b.ux + ez * b.uz; if (a > b.len || a < -b.len) continue; const l = Math.abs(ex * -b.uz + ez * b.ux); if (l > b.w / 2 + .1 || Math.abs(b.y - s.y) > 1.6) continue;
       if (b.kind === 'breaker') y += b.h * (.5 + .5 * Math.cos(Math.PI * a / b.len)); else { const e = Math.min(1, (b.w / 2 + .1 - l) / .7), q = Math.abs(a) / b.len; y = Math.max(y, b.y + b.h * Math.min(1, (1 - q) * 1.25) ** 1.15 * e); }
     }
+    // a ramp holds a wheel that rolled up it or came down on it. Its rubble side only holds you on the way off.
+    for (const b of this.near.ramps) { const r = rise(b, x, z); if (r > 0 && Math.abs(b.y - s.y) < 2 && s.y + r < h + (this.climb ? .8 : .55) && (this.climb || along(b, x, z)[0] <= 0)) { y = Math.max(y, s.y + r); out.ramp = b; } }
     out.y = y; out.kind = s.kind; out.road = road; out.soft = soft; out.edge = s.edge; return out;
   }
+  /** Top of the ramp at x,z above the road, or 0. */
+  rise(x, z) { for (const b of this.ramps) if (Math.abs(b.x - x) < 25 && Math.abs(b.z - z) < 25) { const r = rise(b, x, z); if (r) return r; } return 0; }
   /** The pothole a wheel at x,z is in, or null. */
   hole(x, z) { for (const b of this.near.bumps) if (b.kind === 'hole' && (x - b.x) ** 2 + (z - b.z) ** 2 < b.r * b.r * .6) return b; return null; }
   /** Is there a retaining wall, ramp side or parapet at this point for a body whose floor is at h? */
   walled(x, z, h, from) {
+    for (const b of this.near.ramps) { const r = rise(b, x, z); if (r > 0 && h > b.y - 2 && h < b.y - Math.max(0, -along(b, x, z)[0]) * b.slope + r - (this.climb ? 1.35 : .6)) return true; }
     const s = this.city.surface(x, z, h + 1.9);
     if (s.y > h + .62) { if (s.kind === 'bridge' && from !== 'under' && s.y < h + 2.6) return true; if ((s.kind === 'ground' || s.kind === 'road') && from !== 'under') return false; const own = this.city.surface(x, z, h - .7); return own.y > h + .62 || own.y < h - (from ? 1.05 : 9); }
     return from === 'bridge' && s.y < h - 1.05;
