@@ -113,6 +113,7 @@
 
 <section id="fail" hidden><div class="sheet"><h2></h2><p></p><p><a href="../">Back to the front page</a></p></div></section>
 <noscript><p style="position:fixed;inset:40% 10%;z-index:9">This game needs JavaScript switched on.</p></noscript>
+<script src="../count.js" defer></script>
 <script type="module">
   const fail = (h, p) => { document.body.className = 'failed'; const f = document.getElementById('fail'); f.hidden = false; f.querySelector('h2').textContent = h; f.querySelector('p').textContent = p; };
   window.__fail = fail;

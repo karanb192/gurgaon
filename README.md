@@ -23,6 +23,10 @@ The site is plain static files, so there is no build step.
 
 To host the site, copy the folder to any static web host. All paths are relative, so a subfolder works too.
 
+## What is counted
+
+The live site counts page visits and how often each game is started, using [GoatCounter](https://www.goatcounter.com/). Each count carries the page or game name, the site you came from, your screen width, and the browser and country GoatCounter works out. It sets no cookies. A copy you run yourself counts nothing.
+
 ## What is real
 
 - Roads, building outlines, metro lines and place names come from open map data.

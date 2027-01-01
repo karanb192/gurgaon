@@ -40,5 +40,5 @@ city.update(camera);                                    // every frame; streams 
 - Credit "Map data © OpenStreetMap contributors, Overture Maps Foundation" where the player can see it.
 - Building heights are mostly estimated. Never present the city as survey-accurate.
 - No logos, badges, brand art or tenant company names. Places, sectors, chowks, malls and metro stations are fine.
-- Everything is local: no CDN, no web fonts from elsewhere, no analytics.
+- Everything is local: no CDN and no web fonts from elsewhere. The one outside request is `count.js`, which counts visits and game starts. Do not add other tracking, and do not send anything about how someone plays.
 - No em dashes in any text.
