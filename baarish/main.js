@@ -52,7 +52,7 @@ const cloudRain = () => ({ steady: 0, clouds: G.pour ? [{ x: G.pour.x, z: G.pour
 function tally() { const n = Math.min(512, G.storm.mins), L = sim.readLog(n); return L.map(a => ({ shut: a.filter(d => d > SHUT).length, peak: Math.max(...a), end: a[n - 1] })); }
 
 function reset(list) { G.list = list; sim.setWorks(list); sim.reset(); works.draw(list); state.fill(0); live.fill(0); snap = null; snapN = -1; sim.siteDepth.forEach(s => { s.max = s.mean = s.peak = 0; }); sim.packed?.fill(0); peakView = false; ui.hush(); acc = 0; }
-function begin(storm) { G.storm = storm; G.curve = curveOf(storm); G.base = G.last = null; reset([]); G.speed = 4; mode('watch'); ui.hud(storm.name, clock(storm.start), 'First, the city as it stands. Watch where the water goes; you will want to know.'); speedBtn(4); tourT = 0; rig.free = true; rig.go(OVER, 2.5); setMap(false); }
+function begin(storm) { window.__played?.('baarish'); G.storm = storm; G.curve = curveOf(storm); G.base = G.last = null; reset([]); G.speed = 4; mode('watch'); ui.hud(storm.name, clock(storm.start), 'First, the city as it stands. Watch where the water goes; you will want to know.'); speedBtn(4); tourT = 0; rig.free = true; rig.go(OVER, 2.5); setMap(false); }
 function plan() {
   mode('plan'); ui.hush(); G.speed = 0; peakView = true; sim.updateView(true); setMap(true); pick(null); const b = G.base, n = b.filter(x => x.shut).length;
   ui.hud(G.storm.name, `${n} of 9 shut`, G.last ? 'Blue shows where your last attempt left water. Same storm, new plan.' : `Blue shows how deep it got. With no help, ${n} chowks went under. You have ₹${BUDGET} crore and the same storm coming back.`); ui.rain(G.curve, -1); purse(); rig.go(OVER, 2);
